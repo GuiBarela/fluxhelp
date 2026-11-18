@@ -1,6 +1,6 @@
 # Fluxdesk
 
-Portal de TI para empresas, em **Laravel 13 + Blade/Tailwind + MySQL**: chamados com SLA em horário comercial, automações, catálogo de serviços com aprovação, chamados recorrentes, inventário (ativos, estoque, licenças, contratos, servidores e domínios), salas, diretório de funcionários, cofre de senhas com 2FA, setores com permissões e gráficos de gestão.
+Portal de TI para empresas, em **Laravel 13 + Blade/Tailwind + MySQL**: chamados com SLA em horário comercial, automações, catálogo de serviços com aprovação, chamados recorrentes, inventário (ativos, estoque, licenças, contratos, servidores e domínios), salas, diretório de funcionários, setores com permissões e gráficos de gestão.
 
 > **Uma instalação por cliente:** cada empresa tem a própria pasta (ou servidor), o próprio banco de dados e o próprio endereço. O nome, o logo e a cor de cada cliente são configurados na tela **Gestão → Marca** (só administradores), sem mexer no código.
 
@@ -90,7 +90,7 @@ bash ~/fluxdesk/scripts/novo-cliente.sh --cliente acme --dominio acme.fluxdesk.c
 
 O script confere se o cliente ainda não existe e então cria a pasta, o banco e o usuário MySQL (com senha aleatória), o `.env` de produção, instala as dependências, roda as migrations, aplica a marca, configura o Nginx, o HTTPS e o cron. No fim, mostra um **link para o administrador do cliente criar a própria senha** (vale 24 h; depois disso, ele usa "Esqueci minha senha" ou você roda `php artisan helpdesk:admin --nome=... --email=... --link` na pasta do cliente). Se algo falhar, nada é apagado e o script mostra os comandos para limpar.
 
-Depois de criar: configure o e-mail (`MAIL_*`) no `.env` do cliente e rode `php artisan optimize` na pasta dele; guarde a `APP_KEY` no seu cofre de senhas.
+Depois de criar: configure o e-mail (`MAIL_*`) no `.env` do cliente e rode `php artisan optimize` na pasta dele; guarde a `APP_KEY` no seu gerenciador de senhas.
 
 ### Atualizar todos os clientes
 
@@ -126,7 +126,7 @@ A fila (`QUEUE_CONNECTION=database`) é processada pelo próprio agendador a cad
 
 ## Backup e segurança
 
-- Faça backup do **banco**, de `storage/app` (anexos e logo) e da **`APP_KEY`**. As senhas do cofre são criptografadas com a `APP_KEY`: sem ela ficam ilegíveis, e quem tiver o banco **e** a chave consegue lê-las.
+- Faça backup do **banco**, de `storage/app` (anexos e logo) e da **`APP_KEY`**. As chaves de licença do inventário são criptografadas com a `APP_KEY`: sem ela ficam ilegíveis, e quem tiver o banco **e** a chave consegue lê-las.
 - Use sempre HTTPS. Com `HELPDESK_REGISTRATION=false` (padrão), só o administrador cria contas.
 
 ## Desenvolvimento

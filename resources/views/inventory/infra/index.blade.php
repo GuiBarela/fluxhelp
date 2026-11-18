@@ -98,5 +98,5 @@
         </p>
     </section>
 
-    <p class="text-xs text-gray-500">🔒 Não anote senhas aqui. Credenciais de acesso ficam no Cofre (menu TI).</p>
+    <p class="text-xs text-gray-500">🔒 Não anote senhas aqui. Guarde credenciais de acesso num gerenciador de senhas da empresa.</p>
 </x-inventory-layout>

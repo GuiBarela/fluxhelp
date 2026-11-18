@@ -3,17 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\Role;
-use App\Http\Middleware\RequireVaultTwoFactor;
-use App\Models\EmailAccount;
 use App\Models\Employee;
 use App\Models\Sector;
 use App\Models\User;
-use App\Models\VaultLog;
 use App\Notifications\WelcomeNotification;
-use App\Support\Totp;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use OpenSpout\Common\Entity\Row;
@@ -48,122 +43,58 @@ class SpreadsheetImportTest extends TestCase
         return new UploadedFile($path, 'planilha.xlsx', null, null, true);
     }
 
-    private function tech(): User
+    // ---- Leitura de planilhas (Excel, CSV, modelos) ----------------------
+
+    public function test_user_import_from_excel_style_csv(): void
     {
-        return User::factory()->tecnico()->create();
-    }
-
-    /** Usuário com o código do autenticador do cofre já confirmado. */
-    private function asVault(User $user): static
-    {
-        $user->forceFill(['two_factor_secret' => Totp::generateSecret(), 'two_factor_confirmed_at' => now()])->save();
-
-        return $this->actingAs($user)->withSession([RequireVaultTwoFactor::SESSION_KEY => time()]);
-    }
-
-    // ---- Cofre: filtro por provedor --------------------------------------
-
-    public function test_vault_can_be_filtered_by_provider(): void
-    {
-        EmailAccount::factory()->create(['email' => 'a@google.test', 'provider' => 'Google Workspace']);
-        EmailAccount::factory()->create(['email' => 'b@m365.test', 'provider' => 'Microsoft 365']);
-        EmailAccount::factory()->create(['email' => 'c@sem.test', 'provider' => null]);
-
-        $this->asVault($this->tech())->get('/cofre?provedor=Google+Workspace')->assertOk()
-            ->assertSee('a@google.test')->assertDontSee('b@m365.test')->assertDontSee('c@sem.test')
-            ->assertSee('Microsoft 365 (1)');
-
-        $this->asVault($this->tech())->get('/cofre?provedor=(sem)')->assertOk()
-            ->assertSee('c@sem.test')->assertDontSee('a@google.test');
-    }
-
-    // ---- Cofre: importação ---------------------------------------------
-
-    public function test_vault_import_from_excel_style_csv(): void
-    {
-        $tech = $this->tech();
-        Employee::factory()->create(['name' => 'José Antônio', 'email' => 'jose@empresa.test']);
+        $financeiro = Sector::factory()->create(['name' => 'Financeiro']);
 
         // CSV como o Excel em português salva: separador ";", Windows-1252 e títulos com acento
-        $content = mb_convert_encoding("E-mail;Senha;Funcionário;Provedor;Observações\njose@empresa.test;S3nha!1;Jose Antonio;Google Workspace;caixa principal\nvendas@empresa.test;S3nha!2;;Google Workspace;\n", 'Windows-1252', 'UTF-8');
+        $content = mb_convert_encoding("Nome;E-mail;Setor;Observações\nJosé Antônio;jose@empresa.test;Financeiro;caixa principal\n", 'Windows-1252', 'UTF-8');
 
-        $this->asVault($tech)->post('/cofre/importar', ['file' => $this->csv($content)])
-            ->assertRedirect()->assertSessionHas('import', fn ($r) => $r['created'] === 2 && $r['errors'] === []);
+        $this->actingAs(User::factory()->admin()->create())->post('/admin/usuarios/importar', ['file' => $this->csv($content), 'boas_vindas' => '1'])
+            ->assertRedirect()->assertSessionHas('import', fn ($r) => $r['created'] === 1 && $r['errors'] === []);
 
-        $jose = EmailAccount::where('email', 'jose@empresa.test')->firstOrFail();
-        $this->assertSame('S3nha!1', $jose->password);
-        $this->assertSame('José Antônio', $jose->employee->name);
-        $this->assertSame('caixa principal', $jose->notes);
-        $this->assertStringNotContainsString('S3nha', DB::table('email_accounts')->where('id', $jose->id)->value('password'));
-        $this->assertSame(2, VaultLog::where('action', 'importou')->count());
+        $jose = User::where('email', 'jose@empresa.test')->firstOrFail();
+        $this->assertSame('José Antônio', $jose->name);
+        $this->assertSame($financeiro->id, $jose->sector_id);
     }
 
-    public function test_vault_import_from_xlsx(): void
+    public function test_user_import_from_xlsx(): void
     {
         $file = $this->xlsx([
-            ['email', 'senha', 'provedor'],
-            ['a@empresa.test', 'Senha123', 'Google Workspace'],
-            ['', '', ''],                // linha vazia é ignorada
-            ['b@empresa.test', 1234567, 'Google Workspace'], // número no Excel vira texto
+            ['nome', 'email', 'senha'],
+            ['Ana', 'ana@empresa.test', 'SenhaForte123'],
+            ['', '', ''],                            // linha vazia é ignorada
+            ['Bia', 'bia@empresa.test', 123456789],  // número no Excel vira texto
         ]);
 
-        $this->asVault($this->tech())->post('/cofre/importar', ['file' => $file])
+        $this->actingAs(User::factory()->admin()->create())->post('/admin/usuarios/importar', ['file' => $file])
             ->assertSessionHas('import', fn ($r) => $r['created'] === 2);
 
-        $this->assertSame('1234567', EmailAccount::where('email', 'b@empresa.test')->firstOrFail()->password);
+        $this->assertTrue(Hash::check('123456789', User::where('email', 'bia@empresa.test')->firstOrFail()->password));
     }
 
-    public function test_vault_import_with_any_error_imports_nothing(): void
+    public function test_import_rejects_wrong_files(): void
     {
-        $csv = "email;senha\nok@empresa.test;Senha1\nnao-e-email;Senha2\nsem-senha@empresa.test;\nok@empresa.test;Senha3\n";
+        $admin = User::factory()->admin()->create();
 
-        $this->asVault($this->tech())->post('/cofre/importar', ['file' => $this->csv($csv)])
-            ->assertSessionHas('import', function ($r) {
-                return array_keys($r['errors']) === [3, 4, 5] && $r['created'] === 0;
-            });
-
-        $this->assertSame(0, EmailAccount::count());
-    }
-
-    public function test_vault_import_skips_or_updates_existing_accounts(): void
-    {
-        $tech = $this->tech();
-        EmailAccount::factory()->create(['email' => 'velha@empresa.test', 'password' => 'Antiga1', 'provider' => 'Google Workspace']);
-        $csv = "email;senha\nvelha@empresa.test;Nova123\n";
-
-        $this->asVault($tech)->post('/cofre/importar', ['file' => $this->csv($csv)])
-            ->assertSessionHas('import', fn ($r) => $r['skipped'] === 1 && $r['updated'] === 0);
-        $this->assertSame('Antiga1', EmailAccount::first()->password);
-
-        $this->asVault($tech)->post('/cofre/importar', ['file' => $this->csv($csv), 'atualizar' => '1'])
-            ->assertSessionHas('import', fn ($r) => $r['updated'] === 1);
-        $this->assertSame('Nova123', EmailAccount::first()->password);
-        $this->assertSame('Google Workspace', EmailAccount::first()->provider); // coluna ausente não apaga o valor
-    }
-
-    public function test_vault_import_rejects_wrong_files_and_is_protected(): void
-    {
-        $tech = $this->tech();
-
-        $this->asVault($tech)->post('/cofre/importar', ['file' => $this->csv("nome;telefone\nX;1\n")])
+        $this->actingAs($admin)->post('/admin/usuarios/importar', ['file' => $this->csv("produto;telefone\nX;1\n")])
             ->assertSessionHasErrors('file');
-        $this->asVault($tech)->post('/cofre/importar', ['file' => UploadedFile::fake()->create('virus.exe', 10)])
+        $this->actingAs($admin)->post('/admin/usuarios/importar', ['file' => UploadedFile::fake()->create('virus.exe', 10)])
             ->assertSessionHasErrors('file');
 
-        $this->asVault(User::factory()->create())->get('/cofre/importar')->assertForbidden();
-
-        $this->flushSession(); // sem o código do autenticador recente
-        $this->actingAs($tech)->get('/cofre/importar')->assertRedirect(route('vault.two-factor'));
+        $this->assertSame(1, User::count());
     }
 
     public function test_templates_download(): void
     {
-        $this->asVault($this->tech())->get('/cofre/importar/modelo/xlsx')->assertOk()->assertDownload('modelo-cofre-emails.xlsx');
-        $csv = $this->asVault($this->tech())->get('/cofre/importar/modelo/csv');
-        $csv->assertOk()->assertDownload('modelo-cofre-emails.csv');
-        $this->assertStringStartsWith("\xEF\xBB\xBFemail;senha;funcionario;provedor;observacoes", $csv->streamedContent());
+        $admin = User::factory()->admin()->create();
 
-        $this->actingAs(User::factory()->admin()->create())->get('/admin/usuarios/importar/modelo/xlsx')->assertOk()->assertDownload('modelo-usuarios.xlsx');
+        $this->actingAs($admin)->get('/admin/usuarios/importar/modelo/xlsx')->assertOk()->assertDownload('modelo-usuarios.xlsx');
+        $csv = $this->actingAs($admin)->get('/admin/usuarios/importar/modelo/csv');
+        $csv->assertOk()->assertDownload('modelo-usuarios.csv');
+        $this->assertStringStartsWith("\xEF\xBB\xBFnome;email;setor;perfil;senha;ativo", $csv->streamedContent());
     }
 
     // ---- Usuários: importação ------------------------------------------

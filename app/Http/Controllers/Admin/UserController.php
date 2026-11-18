@@ -72,14 +72,6 @@ class UserController extends Controller
         return redirect()->route('admin.users.index')->with('status', 'Usuário atualizado.');
     }
 
-    /** Pessoa perdeu o celular: apaga a chave para ela configurar o aplicativo de novo. */
-    public function resetTwoFactor(User $user): RedirectResponse
-    {
-        $user->disableTwoFactor();
-
-        return back()->with('status', "Verificação em duas etapas de {$user->name} redefinida.");
-    }
-
     private function form(User $user): View
     {
         return view('admin.users.form', [

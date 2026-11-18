@@ -239,5 +239,5 @@ Falta fazer:
   1. Envie o link acima ao administrador do cliente (ele cria a própria senha).
   2. Configure o e-mail (MAIL_*) no $PASTA/.env — hoje os e-mails só vão para o log —
      e depois rode: cd $PASTA && php artisan optimize
-  3. Guarde a APP_KEY do .env no seu cofre de senhas: sem ela, o cofre do cliente fica ilegível.
+  3. Guarde a APP_KEY do .env no seu gerenciador de senhas: sem ela, as chaves de licença do cliente ficam ilegíveis.
 FIM

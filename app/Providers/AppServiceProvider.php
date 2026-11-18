@@ -32,7 +32,7 @@ class AppServiceProvider extends ServiceProvider
         Route::resourceVerbs(['create' => 'novo', 'edit' => 'editar']);
 
         // Uma "porta" por rotina liberável no setor (Admin → Setores). O nome é a chave da permissão:
-        // nas rotas ->middleware('can:cofre'), nas views @can('inventario').
+        // nas rotas ->middleware('can:infraestrutura'), nas views @can('inventario').
         foreach (Permission::cases() as $permission) {
             Gate::define($permission->value, fn (User $user) => $user->hasPermission($permission));
         }

@@ -43,11 +43,6 @@ class Employee extends Model
         return $this->hasMany(Asset::class);
     }
 
-    public function emailAccounts(): HasMany
-    {
-        return $this->hasMany(EmailAccount::class);
-    }
-
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('active', true);

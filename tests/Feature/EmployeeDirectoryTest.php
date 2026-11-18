@@ -78,6 +78,6 @@ class EmployeeDirectoryTest extends TestCase
         $rh = User::factory()->rh()->create();
 
         $this->actingAs($rh)->get('/inventario/ativos')->assertForbidden();
-        $this->actingAs($rh)->get('/cofre')->assertForbidden();
+        $this->actingAs($rh)->get('/inventario/servidores')->assertForbidden();
     }
 }

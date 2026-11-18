@@ -5,7 +5,6 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\Permission;
 use App\Enums\Role;
-use App\Support\Totp;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -19,7 +18,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password', 'role', 'sector_id', 'active'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret'])]
+#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -42,40 +41,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => Role::class,
             'active' => 'boolean',
-            'two_factor_secret' => 'encrypted',
-            'two_factor_confirmed_at' => 'datetime',
         ];
-    }
-
-    /** Verificação em duas etapas configurada e confirmada? */
-    public function hasTwoFactor(): bool
-    {
-        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
-    }
-
-    /**
-     * Confere um código do aplicativo autenticador e registra o intervalo usado,
-     * para que o mesmo código não sirva duas vezes.
-     */
-    public function verifyTwoFactorCode(string $code): bool
-    {
-        if ($this->two_factor_secret === null) {
-            return false;
-        }
-
-        $step = Totp::verify($this->two_factor_secret, $code, $this->two_factor_last_step);
-        if ($step === null) {
-            return false;
-        }
-
-        $this->forceFill(['two_factor_last_step' => $step])->save();
-
-        return true;
-    }
-
-    public function disableTwoFactor(): void
-    {
-        $this->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null, 'two_factor_last_step' => null])->save();
     }
 
     public function isAdmin(): bool

@@ -6,7 +6,6 @@ use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\Sector;
 use App\Models\User;
-use App\Support\Totp;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -62,15 +61,6 @@ class UserFactory extends Factory
     public function withPermissions(array $permissions): static
     {
         return $this->state(fn () => ['sector_id' => Sector::factory()->withPermissions($permissions)]);
-    }
-
-    /** Verificação em duas etapas já configurada (exigida pelo cofre). */
-    public function withTwoFactor(?string $secret = null): static
-    {
-        return $this->state(fn () => [
-            'two_factor_secret' => $secret ?? Totp::generateSecret(),
-            'two_factor_confirmed_at' => now(),
-        ]);
     }
 
     public function inactive(): static

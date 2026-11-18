@@ -20,7 +20,7 @@ return new class extends Migration
 {
     private const DEFAULTS = ['chamados.abrir', 'salas.reservar', 'funcionarios.ver'];
 
-    private const IT_TEAM = ['chamados.atender', 'inventario', 'infraestrutura', 'cofre'];
+    private const IT_TEAM = ['chamados.atender', 'inventario', 'infraestrutura'];
 
     private const HR = ['funcionarios.editar'];
 

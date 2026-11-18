@@ -19,7 +19,6 @@
     $menu = [
         'TI' => [
             ['Inventário e ativos', 'inventory', ['assets.*', 'stock.*', 'licenses.*', 'contracts.*', 'infra.*', 'servers.*', 'domains.*'], Gate::any(['inventario', 'infraestrutura'])],
-            ['Cofre de e-mails', 'vault.index', 'vault.*', Gate::allows('cofre')],
             ['Respostas prontas', 'canned.index', 'canned.*', Gate::allows('chamados.atender')],
             ['Chamados recorrentes', 'recurring-tickets.index', 'recurring-tickets.*', Gate::allows('chamados.atender')],
         ],

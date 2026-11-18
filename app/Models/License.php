@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Licença de software. "seats" é quantas instalações/usuários ela permite;
  * cada atribuição (pessoa ou equipamento) ocupa uma.
  *
- * IMPORTANTE: "license_key" usa o cast "encrypted" (APP_KEY), igual às senhas do cofre.
+ * IMPORTANTE: "license_key" usa o cast "encrypted" (APP_KEY): sem a chave, não dá para ler.
  */
 #[Fillable(['name', 'vendor', 'kind', 'seats', 'license_key', 'cost', 'billing', 'purchased_at', 'expires_at', 'notes'])]
 class License extends Model

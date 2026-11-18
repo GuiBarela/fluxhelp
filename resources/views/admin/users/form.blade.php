@@ -99,19 +99,6 @@
                     <button type="submit" class="btn-primary">Salvar</button>
                 </div>
             </form>
-
-            @if ($editing && $user->two_factor_secret !== null)
-                <form method="POST" action="{{ route('admin.users.two-factor.reset', $user) }}" class="card mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg p-5"
-                      onsubmit="return confirm('Redefinir a verificação em duas etapas de {{ e($user->name) }}? A pessoa terá de configurar o aplicativo de novo.')">
-                    @csrf
-                    @method('DELETE')
-                    <div class="text-sm">
-                        <div class="font-medium text-gray-900">Verificação em duas etapas {{ $user->hasTwoFactor() ? 'ativada' : '(configuração pendente)' }}</div>
-                        <div class="text-gray-500">Use se a pessoa perdeu ou trocou o celular.</div>
-                    </div>
-                    <button class="btn border border-red-200 text-red-700 hover:bg-red-50">Redefinir</button>
-                </form>
-            @endif
         </div>
     </div>
 </x-app-layout>

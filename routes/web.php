@@ -19,9 +19,6 @@ use App\Http\Controllers\TicketController;
 use App\Http\Controllers\TicketReplyController;
 use App\Http\Controllers\TicketTimeEntryController;
 use App\Http\Controllers\TicketWatcherController;
-use App\Http\Controllers\TwoFactorController;
-use App\Http\Controllers\VaultController;
-use App\Http\Controllers\VaultImportController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/painel');
@@ -131,27 +128,6 @@ Route::middleware('auth')->group(function () {
         Route::delete('/dominios/{domain}', [InfraController::class, 'destroyDomain'])->name('domains.destroy');
     });
 
-    // ---- Cofre de e-mails (só TI + código do autenticador a cada 15 min) --
-    Route::middleware('can:cofre')->group(function () {
-        Route::get('/cofre/verificacao', [TwoFactorController::class, 'challenge'])->name('vault.two-factor');
-        Route::post('/cofre/verificacao', [TwoFactorController::class, 'verify'])->name('vault.two-factor.verify');
-    });
-
-    Route::middleware(['can:cofre', 'vault.2fa', 'throttle:60,1'])
-        ->prefix('cofre')->name('vault.')->group(function () {
-            Route::get('/', [VaultController::class, 'index'])->name('index');
-            Route::get('/historico', [VaultController::class, 'logs'])->name('logs');
-            Route::get('/importar', [VaultImportController::class, 'create'])->name('import');
-            Route::post('/importar', [VaultImportController::class, 'store'])->name('import.store');
-            Route::get('/importar/modelo/{format}', [VaultImportController::class, 'template'])->name('import.template');
-            Route::get('/nova', [VaultController::class, 'create'])->name('create');
-            Route::post('/', [VaultController::class, 'store'])->name('store');
-            Route::get('/{account}/editar', [VaultController::class, 'edit'])->name('edit');
-            Route::put('/{account}', [VaultController::class, 'update'])->name('update');
-            Route::delete('/{account}', [VaultController::class, 'destroy'])->name('destroy');
-            Route::post('/{account}/revelar', [VaultController::class, 'reveal'])->name('reveal');
-        });
-
     // ---- Gestão (rotinas que o admin pode liberar para um setor) ----------
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/relatorio', Admin\ReportController::class)->middleware('can:relatorios')->name('reports.index');
@@ -191,8 +167,6 @@ Route::middleware('auth')->group(function () {
         Route::post('/usuarios/importar', [Admin\UserImportController::class, 'store'])->name('users.import.store');
         Route::get('/usuarios/importar/modelo/{format}', [Admin\UserImportController::class, 'template'])->name('users.import.template');
 
-        Route::delete('/usuarios/{user}/duas-etapas', [Admin\UserController::class, 'resetTwoFactor'])->name('users.two-factor.reset');
-
         Route::resource('usuarios', Admin\UserController::class)
             ->except(['show', 'destroy'])
             ->parameters(['usuarios' => 'user'])
@@ -203,12 +177,6 @@ Route::middleware('auth')->group(function () {
     // assim o histórico de chamados é preservado.
     Route::get('/perfil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/perfil', [ProfileController::class, 'update'])->name('profile.update');
-
-    // Verificação em duas etapas (configurada pela própria pessoa)
-    Route::post('/perfil/duas-etapas', [TwoFactorController::class, 'enable'])->name('two-factor.enable');
-    Route::post('/perfil/duas-etapas/confirmar', [TwoFactorController::class, 'confirm'])->name('two-factor.confirm');
-    Route::delete('/perfil/duas-etapas/configuracao', [TwoFactorController::class, 'cancel'])->name('two-factor.cancel');
-    Route::delete('/perfil/duas-etapas', [TwoFactorController::class, 'disable'])->name('two-factor.disable');
 });
 
 require __DIR__.'/auth.php';

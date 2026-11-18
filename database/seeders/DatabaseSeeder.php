@@ -13,7 +13,6 @@ use App\Models\Booking;
 use App\Models\CannedReply;
 use App\Models\Category;
 use App\Models\Domain;
-use App\Models\EmailAccount;
 use App\Models\Employee;
 use App\Models\Room;
 use App\Models\Sector;
@@ -129,11 +128,11 @@ class DatabaseSeeder extends Seeder
             'sector_id' => $setores['RH']->id,
         ]);
 
-        $this->seedPortal($admin, $tecnicos->first(), $rh);
+        $this->seedPortal($tecnicos->first(), $rh);
     }
 
-    /** Funcionários, inventário, infraestrutura, salas e cofre. */
-    private function seedPortal(User $admin, User $tecnico, User $rh): void
+    /** Funcionários, inventário, infraestrutura e salas. */
+    private function seedPortal(User $tecnico, User $rh): void
     {
         // --- Funcionários: um para cada conta + alguns sem login ---
         $ramal = 200;
@@ -234,18 +233,6 @@ class DatabaseSeeder extends Seeder
                     'ends_at' => today()->addDays($dia)->setTime($fim, 0),
                 ]);
             }
-        }
-
-        // --- Cofre (senhas fictícias de exemplo) ---
-        foreach ($funcionarios->take(8) as $f) {
-            EmailAccount::create([
-                'employee_id' => $f->id,
-                'email' => $f->email,
-                'password' => fake()->password(12, 16),
-                'provider' => 'Microsoft 365',
-                'password_changed_at' => now()->subDays(fake()->numberBetween(1, 200)),
-                'updated_by' => $admin->id,
-            ]);
         }
     }
 }
