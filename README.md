@@ -49,6 +49,21 @@ Depois, entre com o administrador e abra **Gestão → Marca** para definir o no
 
 > ⚠️ **Não rode `db:seed` em produção**: o seeder cria dados de demonstração (usuários com a senha `password`).
 
+## Atualizar um cliente
+
+Quando houver versão nova no repositório, rode na pasta da instalação:
+
+```bash
+bash scripts/atualizar.sh                                         # Linux
+powershell -ExecutionPolicy Bypass -File scripts\atualizar.ps1    # Windows
+```
+
+O script recusa atualizar se algum arquivo do sistema foi alterado na instalação. Ele faz o backup do banco (`mysqldump`) em `storage/app/backups/`, coloca o sistema em manutenção, baixa a versão nova, reinstala as dependências, gera as telas, roda as migrations, refaz os caches, reinicia a fila e tira o sistema da manutenção. Se algum passo falhar, o sistema **fica em manutenção** e o script mostra os comandos para voltar à versão anterior.
+
+- Sem versão nova, ele só avisa e sai. Use `--forcar` / `-Forcar` para rodar todos os passos mesmo assim (ex.: depois de mudar o `.env`).
+- `--sem-backup` / `-SemBackup` pula o backup (só se você já fez um por fora).
+- Apague os backups antigos de `storage/app/backups/` de vez em quando: eles contêm todos os dados do cliente.
+
 ## Agendador e fila
 
 O agendador do Laravel envia a fila de e-mails, lê as respostas por e-mail, roda as automações de chamados, abre os chamados recorrentes e manda os alertas de vencimento. Ele precisa ficar ligado:
