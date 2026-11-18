@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------
+ * Tema Fluxdesk — ajustes que as variáveis de cor sozinhas não cobrem
+ * (as cores em si ficam em tailwind.config.js)
+ * ------------------------------------------------------------------ */
+@layer base {
+    :root {
+        color-scheme: light;
+        --surface: 255 255 255;        /* cartões, cabeçalho, menus */
+        --brand-contrast: 255 255 255; /* texto sobre a cor da marca (o <head> recalcula pela cor escolhida) */
+        /* Gráficos: duas séries (validadas para daltonismo e contraste) + grade */
+        --chart-1: #2a78d6;
+        --chart-2: #eb6834;
+        --chart-grid: #e7e5e4;
+    }
+
+    .dark {
+        color-scheme: dark;            /* calendário, rolagem e campos nativos escuros */
+        --surface: 26 26 26;
+        --chart-1: #3987e5;
+        --chart-2: #d95926;
+        --chart-grid: #333333;
+    }
+
+    body {
+        @apply bg-gray-100 text-gray-900;
+    }
+
+    /* Campos de formulário (o plugin @tailwindcss/forms fixa fundo branco) */
+    .dark [type='text'], .dark [type='email'], .dark [type='url'], .dark [type='password'],
+    .dark [type='number'], .dark [type='date'], .dark [type='datetime-local'], .dark [type='time'],
+    .dark [type='search'], .dark [type='tel'], .dark input:not([type]), .dark select, .dark textarea {
+        background-color: rgb(var(--c-gray-50));
+        color: rgb(var(--c-gray-900));
+        border-color: rgb(var(--c-gray-300));
+    }
+
+    .dark [type='checkbox']:not(:checked), .dark [type='radio']:not(:checked) {
+        background-color: rgb(var(--c-gray-50));
+        border-color: rgb(var(--c-gray-400));
+    }
+
+    .dark ::placeholder {
+        color: rgb(var(--c-gray-400));
+    }
+}
+
+@layer utilities {
+    /* "bg-white" é usado como superfície: no modo escuro vira cinza-carvão */
+    .dark .bg-white {
+        background-color: rgb(var(--surface) / var(--tw-bg-opacity, 1));
+    }
+
+    .dark .ring-black {
+        --tw-ring-color: rgb(255 255 255 / 0.1);
+    }
+
+    .dark .shadow,
+    .dark .shadow-sm,
+    .dark .shadow-md,
+    .dark .shadow-lg {
+        --tw-shadow-color: rgb(0 0 0 / 0.6);
+        --tw-shadow: var(--tw-shadow-colored);
+    }
+}
+
+@layer components {
+    .form-control {
+        @apply block w-full rounded-md border-gray-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500;
+    }
+
+    .form-label {
+        @apply mb-1 block text-sm font-medium text-gray-700;
+    }
+
+    .card {
+        @apply bg-white shadow-sm sm:rounded-lg;
+    }
+
+    .btn {
+        @apply inline-flex items-center justify-center gap-1 rounded-md px-4 py-2 text-xs font-semibold uppercase tracking-widest transition focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50;
+    }
+
+    .dark .btn {
+        --tw-ring-offset-color: rgb(var(--surface));
+    }
+
+    /* Botão principal: cor da marca com texto preto ou branco, o que tiver mais contraste */
+    .btn-primary {
+        @apply btn bg-indigo-500 hover:bg-indigo-400;
+        color: rgb(var(--brand-contrast));
+    }
+
+    .btn-secondary {
+        @apply btn border border-gray-300 bg-white text-gray-700 hover:bg-gray-50;
+    }
+
+    .badge {
+        @apply inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium;
+    }
+
+    .link {
+        @apply font-medium text-indigo-600 hover:text-indigo-800 hover:underline;
+    }
+}
