@@ -49,6 +49,57 @@ Depois, entre com o administrador e abra **Gestão → Marca** para definir o no
 
 > ⚠️ **Não rode `db:seed` em produção**: o seeder cria dados de demonstração (usuários com a senha `password`).
 
+## Vários clientes num servidor Linux
+
+Cada cliente fica em `/var/www/fluxdesk/<cliente>`, com banco e usuário MySQL próprios, um site no Nginx, HTTPS e o próprio cron.
+
+### Preparar o servidor (uma vez, Ubuntu 24.04)
+
+```bash
+sudo apt update && sudo apt install -y nginx mysql-server git unzip certbot python3-certbot-nginx \
+    php8.3-fpm php8.3-cli php8.3-mysql php8.3-mbstring php8.3-xml php8.3-curl php8.3-zip php8.3-gd php8.3-intl php8.3-bcmath
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs   # o Vite precisa do Node 22
+# Composer: https://getcomposer.org/download/ (instale em /usr/local/bin/composer)
+```
+
+1. **Usuário de deploy** (é ele quem roda os scripts, nunca o root): `sudo adduser deploy && sudo usermod -aG sudo,www-data deploy`.
+2. **Pasta dos clientes:** `sudo mkdir -p /var/www/fluxdesk && sudo chown deploy:www-data /var/www/fluxdesk`.
+3. **Acesso ao repositório (privado):** como `deploy`, gere uma chave (`ssh-keygen -t ed25519`) e cadastre a pública no GitHub em *Settings → Deploy keys* do repositório (só leitura). Depois clone uma cópia de referência, de onde os scripts são rodados: `git clone git@github.com:GuiBarela/fluxdesk.git ~/fluxdesk`.
+4. **MySQL:** crie um usuário só para criar os bancos dos clientes e guarde a senha no `~/.my.cnf` do `deploy` (`chmod 600`):
+   ```sql
+   CREATE USER 'fluxdesk_admin'@'localhost' IDENTIFIED BY 'senha-forte';
+   GRANT ALL PRIVILEGES ON *.* TO 'fluxdesk_admin'@'localhost' WITH GRANT OPTION;
+   ```
+   ```ini
+   [client]
+   user=fluxdesk_admin
+   password=senha-forte
+   ```
+5. **PHP:** em `/etc/php/8.3/fpm/php.ini`, ajuste `upload_max_filesize = 10M` e `post_max_size = 60M` (anexos de chamados).
+6. **Permissões compartilhadas:** `sudo systemctl edit php8.3-fpm` e acrescente `[Service]` + `UMask=0002`; depois `sudo systemctl restart php8.3-fpm`. Assim o PHP e o `deploy` conseguem escrever nos mesmos arquivos de `storage/`.
+
+### Criar um cliente
+
+O DNS do domínio do cliente precisa apontar para o servidor antes (para o HTTPS funcionar). Então, como `deploy`:
+
+```bash
+bash ~/fluxdesk/scripts/novo-cliente.sh --cliente acme --dominio acme.fluxdesk.com.br \
+    --admin-nome "Maria Souza" --admin-email maria@acme.com.br \
+    --empresa "Acme Ltda" --cor "#0f766e" --email-certbot voce@fluxdesk.com.br
+```
+
+O script confere se o cliente ainda não existe e então cria a pasta, o banco e o usuário MySQL (com senha aleatória), o `.env` de produção, instala as dependências, roda as migrations, aplica a marca, configura o Nginx, o HTTPS e o cron. No fim, mostra um **link para o administrador do cliente criar a própria senha** (vale 24 h; depois disso, ele usa "Esqueci minha senha" ou você roda `php artisan helpdesk:admin --nome=... --email=... --link` na pasta do cliente). Se algo falhar, nada é apagado e o script mostra os comandos para limpar.
+
+Depois de criar: configure o e-mail (`MAIL_*`) no `.env` do cliente e rode `php artisan optimize` na pasta dele; guarde a `APP_KEY` no seu cofre de senhas.
+
+### Atualizar todos os clientes
+
+```bash
+bash ~/fluxdesk/scripts/atualizar-todos.sh
+```
+
+Roda o `atualizar.sh` (abaixo) em cada pasta de `/var/www/fluxdesk`. Se um cliente falhar, ele fica em manutenção e os outros continuam; no fim aparece o resumo.
+
 ## Atualizar um cliente
 
 Quando houver versão nova no repositório, rode na pasta da instalação:

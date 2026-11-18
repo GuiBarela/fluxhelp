@@ -11,6 +11,7 @@
 # Se algo falhar, o sistema FICA em manutenção e o script mostra como voltar.
 
 set -euo pipefail
+umask 002 # arquivos novos graváveis pelo grupo (o www-data também escreve em storage/)
 
 cd "$(dirname "$0")/.."
 

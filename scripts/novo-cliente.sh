@@ -18,16 +18,16 @@
 #   FLUXDESK_BASE (/var/www/fluxdesk)   pasta onde ficam as instalações, uma subpasta por cliente
 #   FLUXDESK_REPO (origin desta pasta)  repositório git do Fluxdesk
 #   FLUXDESK_BRANCH (main)
-#   MYSQL_ADMIN_USER (root) / MYSQL_ADMIN_PASSWORD (vazio: login pelo socket, padrão do Ubuntu)
+#   MYSQL_ADMIN_USER / MYSQL_ADMIN_PASSWORD (vazios: usa o ~/.my.cnf do usuário de deploy; veja o README)
 #   DB_HOST (127.0.0.1)  WEB_USER (www-data)  PHP_FPM_SOCK (/run/php/php8.3-fpm.sock)
 
 set -euo pipefail
+umask 002 # arquivos novos graváveis pelo grupo (o www-data também escreve em storage/)
 
 RAIZ_SCRIPT="$(cd "$(dirname "$0")/.." && pwd)"
 BASE="${FLUXDESK_BASE:-/var/www/fluxdesk}"
 REPO="${FLUXDESK_REPO:-$(git -C "$RAIZ_SCRIPT" remote get-url origin)}"
 BRANCH="${FLUXDESK_BRANCH:-main}"
-MYSQL_ADMIN_USER="${MYSQL_ADMIN_USER:-root}"
 DB_HOST="${DB_HOST:-127.0.0.1}"
 WEB_USER="${WEB_USER:-www-data}"
 PHP_FPM_SOCK="${PHP_FPM_SOCK:-/run/php/php8.3-fpm.sock}"
@@ -70,7 +70,9 @@ SENHA_BANCO="$(php -r 'echo bin2hex(random_bytes(20));')"
 SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
 
 mysql_admin() {
-    MYSQL_PWD="${MYSQL_ADMIN_PASSWORD:-}" mysql -u "$MYSQL_ADMIN_USER" ${MYSQL_ADMIN_PASSWORD:+-h "$DB_HOST"} "$@"
+    local args=()
+    [ -z "${MYSQL_ADMIN_USER:-}" ] || args+=(-u "$MYSQL_ADMIN_USER")
+    MYSQL_PWD="${MYSQL_ADMIN_PASSWORD:-}" mysql "${args[@]}" "$@"
 }
 
 [ ! -e "$PASTA" ] || { erro "A pasta $PASTA já existe: esse cliente já foi criado?"; exit 1; }
@@ -101,7 +103,7 @@ CREATE USER '$USUARIO_BANCO'@'127.0.0.1' IDENTIFIED BY '$SENHA_BANCO';
 GRANT ALL PRIVILEGES ON \`$BANCO\`.* TO '$USUARIO_BANCO'@'localhost';
 GRANT ALL PRIVILEGES ON \`$BANCO\`.* TO '$USUARIO_BANCO'@'127.0.0.1';
 SQL
-CRIADOS+=("mysql -u $MYSQL_ADMIN_USER -p -e \"DROP DATABASE \\\`$BANCO\\\`; DROP USER '$USUARIO_BANCO'@'localhost', '$USUARIO_BANCO'@'127.0.0.1';\"")
+CRIADOS+=("mysql -e \"DROP DATABASE \\\`$BANCO\\\`; DROP USER '$USUARIO_BANCO'@'localhost', '$USUARIO_BANCO'@'127.0.0.1';\"")
 
 # ---- .env --------------------------------------------------------------------
 passo "Configurando o .env"
@@ -215,7 +217,7 @@ NGINX
     passo "Agendador (cron)"
     $SUDO tee "/etc/cron.d/fluxdesk-$CLIENTE" >/dev/null <<CRON
 # Fluxdesk — cliente $CLIENTE: agendador do Laravel (fila de e-mails, automações, recorrentes, alertas)
-* * * * * $WEB_USER cd $PASTA && php artisan schedule:run >> /dev/null 2>&1
+* * * * * $WEB_USER cd $PASTA && umask 002 && php artisan schedule:run >> /dev/null 2>&1
 CRON
     CRIADOS+=("sudo rm -f /etc/cron.d/fluxdesk-$CLIENTE")
 fi
