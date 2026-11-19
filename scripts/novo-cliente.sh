@@ -20,6 +20,9 @@
 #   FLUXDESK_BRANCH (main)
 #   MYSQL_ADMIN_USER / MYSQL_ADMIN_PASSWORD (vazios: usa o ~/.my.cnf do usuário de deploy; veja o README)
 #   DB_HOST (127.0.0.1)  WEB_USER (www-data)  PHP_FPM_SOCK (/run/php/php8.3-fpm.sock)
+#   Envio padrão de e-mail (o serviço de envio do servidor, ex.: Brevo ou Amazon SES; sem ele, os e-mails só vão para o log):
+#   FLUXDESK_MAIL_HOST  FLUXDESK_MAIL_PORT (587)  FLUXDESK_MAIL_USERNAME  FLUXDESK_MAIL_PASSWORD
+#   FLUXDESK_MAIL_FROM (ex.: nao-responda@fluxdesk.com.br)
 
 set -euo pipefail
 umask 002 # arquivos novos graváveis pelo grupo (o www-data também escreve em storage/)
@@ -129,7 +132,22 @@ definir_env DB_HOST "$DB_HOST"
 definir_env DB_DATABASE "$BANCO"
 definir_env DB_USERNAME "$USUARIO_BANCO"
 definir_env DB_PASSWORD "$SENHA_BANCO"
-definir_env MAIL_MAILER log
+if [ -n "${FLUXDESK_MAIL_HOST:-}" ]; then
+    # Senha entre aspas simples no .env (pode ter qualquer caractere, menos aspas simples)
+    case "${FLUXDESK_MAIL_PASSWORD:-}" in *"'"*) erro "FLUXDESK_MAIL_PASSWORD não pode ter aspas simples."; exit 1 ;; esac
+    sed -i '/^MAIL_/d' .env
+    {
+        echo "MAIL_MAILER=smtp"
+        echo "MAIL_SCHEME=smtp"
+        echo "MAIL_HOST=$FLUXDESK_MAIL_HOST"
+        echo "MAIL_PORT=${FLUXDESK_MAIL_PORT:-587}"
+        echo "MAIL_USERNAME='${FLUXDESK_MAIL_USERNAME:-}'"
+        echo "MAIL_PASSWORD='${FLUXDESK_MAIL_PASSWORD:-}'"
+        echo "MAIL_FROM_ADDRESS='${FLUXDESK_MAIL_FROM:?defina FLUXDESK_MAIL_FROM junto com FLUXDESK_MAIL_HOST}'"
+    } >> .env
+else
+    definir_env MAIL_MAILER log
+fi
 [ "$ESQUEMA" = "https" ] && definir_env SESSION_SECURE_COOKIE true
 
 # ---- Dependências, banco e marca ---------------------------------------------
@@ -237,8 +255,8 @@ cat <<FIM
 
 Falta fazer:
   1. Envie o link acima ao administrador do cliente (ele cria a própria senha).
-  2. Configure o e-mail (MAIL_*) no $PASTA/.env — hoje os e-mails só vão para o log —
-     e depois rode: cd $PASTA && php artisan optimize
+  2. E-mail: o administrador do cliente pode usar o e-mail da empresa em Gestão → E-mail.
+     Sem isso, vale o envio padrão do servidor (FLUXDESK_MAIL_*; se não estiver definido, os e-mails só vão para o log).
   3. Guarde a APP_KEY do .env no seu gerenciador de senhas: sem ela, as chaves de licença do cliente ficam ilegíveis.
   4. Cadastre $ESQUEMA://$DOMINIO/saude no monitor de disponibilidade (veja "Monitoramento" no README).
 FIM

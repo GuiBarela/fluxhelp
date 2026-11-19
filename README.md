@@ -32,8 +32,7 @@ Edite o `.env`:
 | `APP_ENV` / `APP_DEBUG` | `production` / `false` |
 | `APP_URL` | Endereço do cliente, com `https://` (usado nos links dos e-mails e no logo) |
 | `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Banco **exclusivo** deste cliente |
-| `MAIL_*` | SMTP do cliente (`MAIL_MAILER=smtp`, servidor, porta, usuário, senha e remetente) |
-| `HELPDESK_INBOUND_*` | Opcional: caixa IMAP para registrar nos chamados as respostas por e-mail |
+| `MAIL_*` | Envio padrão (`MAIL_MAILER=smtp`, servidor, porta, usuário, senha e remetente). O cliente pode trocar pelo SMTP dele em **Gestão → E-mail** |
 
 ```bash
 # 3. Banco, arquivos públicos e primeiro administrador
@@ -45,7 +44,7 @@ php artisan helpdesk:admin
 php artisan config:cache && php artisan route:cache && php artisan view:cache
 ```
 
-Depois, entre com o administrador e abra **Gestão → Marca** para definir o nome do sistema, o nome da empresa, o logo e a cor principal. Em **Gestão → Configurações de atendimento** ficam o expediente, os feriados e as automações.
+Depois, entre com o administrador e abra **Gestão → Marca** para definir o nome do sistema, o nome da empresa, o logo e a cor principal. Em **Gestão → E-mail** ficam o envio e as respostas por e-mail (veja [E-mail](#e-mail)), e em **Gestão → Configurações de atendimento**, o expediente, os feriados e as automações.
 
 > ⚠️ **Não rode `db:seed` em produção**: o seeder cria dados de demonstração (usuários com a senha `password`).
 
@@ -90,7 +89,7 @@ bash ~/fluxdesk/scripts/novo-cliente.sh --cliente acme --dominio acme.fluxdesk.c
 
 O script confere se o cliente ainda não existe e então cria a pasta, o banco e o usuário MySQL (com senha aleatória), o `.env` de produção, instala as dependências, roda as migrations, aplica a marca, configura o Nginx, o HTTPS e o cron. No fim, mostra um **link para o administrador do cliente criar a própria senha** (vale 24 h; depois disso, ele usa "Esqueci minha senha" ou você roda `php artisan helpdesk:admin --nome=... --email=... --link` na pasta do cliente). Se algo falhar, nada é apagado e o script mostra os comandos para limpar.
 
-Depois de criar: configure o e-mail (`MAIL_*`) no `.env` do cliente e rode `php artisan optimize` na pasta dele; guarde a `APP_KEY` no seu gerenciador de senhas.
+Para os e-mails já saírem pelo seu serviço de envio, defina antes as variáveis `FLUXDESK_MAIL_HOST`, `FLUXDESK_MAIL_PORT`, `FLUXDESK_MAIL_USERNAME`, `FLUXDESK_MAIL_PASSWORD` e `FLUXDESK_MAIL_FROM` (por exemplo no `~/.bashrc` do `deploy`); sem elas, os e-mails do cliente só vão para o log até ele configurar o SMTP próprio. Depois de criar, guarde a `APP_KEY` no seu gerenciador de senhas.
 
 ### Atualizar todos os clientes
 
@@ -114,6 +113,17 @@ O script recusa atualizar se algum arquivo do sistema foi alterado na instalaç�
 - Sem versão nova, ele só avisa e sai. Use `--forcar` / `-Forcar` para rodar todos os passos mesmo assim (ex.: depois de mudar o `.env`).
 - `--sem-backup` / `-SemBackup` pula o backup (só se você já fez um por fora).
 - Apague os backups antigos de `storage/app/backups/` de vez em quando: eles contêm todos os dados do cliente.
+
+## E-mail
+
+Cada cliente escolhe em **Gestão → E-mail** (só administradores):
+
+- **Envio padrão:** os e-mails saem pelo serviço de envio do servidor (`MAIL_*` do `.env`, ex.: Brevo ou Amazon SES, com o domínio do remetente verificado no serviço), com o nome da marca do cliente.
+- **E-mail da empresa (SMTP):** o cliente informa o servidor, a porta, o usuário, a senha e o endereço do remetente.
+- **Respostas por e-mail:** a caixa IMAP que o sistema lê a cada minuto para registrar as respostas nos chamados.
+
+As senhas ficam no banco criptografadas com a `APP_KEY` (se a chave mudar, é preciso digitá-las de novo). A tela tem botões para enviar um e-mail de teste e testar a caixa de respostas. As variáveis `HELPDESK_INBOUND_*` e `HELPDESK_IMAP_*` do `.env` só valem enquanto a tela não for salva.
+
 
 ## Agendador e fila
 

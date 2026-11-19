@@ -2,11 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Services\InboundEmail\ImapMailbox;
 use App\Services\InboundEmail\InboundEmailProcessor;
 use App\Services\InboundEmail\InboundMessage;
 use Illuminate\Console\Command;
 use Throwable;
-use Webklex\PHPIMAP\ClientManager;
 use Webklex\PHPIMAP\Message;
 
 /**
@@ -22,7 +22,7 @@ class ReadTicketEmails extends Command
     public function handle(InboundEmailProcessor $processor): int
     {
         if (! config('helpdesk.inbound.enabled')) {
-            $this->warn('Respostas por e-mail desligadas (HELPDESK_INBOUND_ENABLED=false).');
+            $this->warn('Respostas por e-mail desligadas (Gestão → E-mail).');
 
             return self::SUCCESS;
         }
@@ -30,17 +30,7 @@ class ReadTicketEmails extends Command
         $cfg = config('helpdesk.inbound.imap');
 
         try {
-            $client = (new ClientManager)->make([
-                'host' => $cfg['host'],
-                'port' => $cfg['port'],
-                'encryption' => $cfg['encryption'] ?: false,
-                'validate_cert' => $cfg['validate_cert'],
-                'username' => $cfg['username'],
-                'password' => $cfg['password'],
-                'protocol' => 'imap',
-                'authentication' => $cfg['authentication'] ?: null,
-            ]);
-            $client->connect();
+            $client = ImapMailbox::connect($cfg);
 
             $folder = $client->getFolderByPath($cfg['folder']);
 

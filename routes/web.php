@@ -163,6 +163,10 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/marca', [Admin\BrandingController::class, 'index'])->name('branding.index');
         Route::put('/marca', [Admin\BrandingController::class, 'update'])->name('branding.update');
+        Route::get('/email', [Admin\EmailSettingsController::class, 'index'])->name('email-settings.index');
+        Route::put('/email', [Admin\EmailSettingsController::class, 'update'])->name('email-settings.update');
+        Route::post('/email/teste', [Admin\EmailSettingsController::class, 'sendTest'])->middleware('throttle:6,1')->name('email-settings.test');
+        Route::post('/email/testar-caixa', [Admin\EmailSettingsController::class, 'testMailbox'])->middleware('throttle:6,1')->name('email-settings.test-mailbox');
 
         Route::get('/setores', [Admin\SectorController::class, 'index'])->name('sectors.index');
         Route::put('/setores', [Admin\SectorController::class, 'save'])->name('sectors.save'); // salva todos de uma vez

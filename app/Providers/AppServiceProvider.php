@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Enums\Permission;
 use App\Models\User;
+use App\Support\MailSettings;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -38,6 +39,9 @@ class AppServiceProvider extends ServiceProvider
         }
 
         $this->registerSearchMacros();
+
+        // Envio e respostas por e-mail configurados em Gestão → E-mail; remetente com o nome da marca.
+        MailSettings::apply();
     }
 
     /**

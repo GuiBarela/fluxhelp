@@ -31,6 +31,7 @@
             ['Usuários do sistema', 'admin.users.index', 'admin.users.*', $u->isAdmin()],
             ['Setores e permissões', 'admin.sectors.index', 'admin.sectors.*', $u->isAdmin()],
             ['Marca', 'admin.branding.index', 'admin.branding.*', $u->isAdmin()],
+            ['E-mail', 'admin.email-settings.index', 'admin.email-settings.*', $u->isAdmin()],
         ],
     ];
 
