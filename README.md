@@ -1,4 +1,4 @@
-# Fluxdesk
+# Fluxhelp
 
 Portal de TI para empresas, em **Laravel 13 + Blade/Tailwind + MySQL**: chamados com SLA em horário comercial, automações, catálogo de serviços com aprovação, chamados recorrentes, inventário (ativos, estoque, licenças, contratos, servidores e domínios), salas, diretório de funcionários, setores com permissões e gráficos de gestão.
 
@@ -15,7 +15,7 @@ Portal de TI para empresas, em **Laravel 13 + Blade/Tailwind + MySQL**: chamados
 
 ```bash
 # 1. Código e dependências
-git clone <repositório> fluxdesk-cliente && cd fluxdesk-cliente
+git clone <repositório> fluxhelp-cliente && cd fluxhelp-cliente
 composer install --no-dev --optimize-autoloader
 npm ci && npm run build
 
@@ -50,7 +50,7 @@ Depois, entre com o administrador e abra **Gestão → Marca** para definir o no
 
 ## Vários clientes num servidor Linux
 
-Cada cliente fica em `/var/www/fluxdesk/<cliente>`, com banco e usuário MySQL próprios, um site no Nginx, HTTPS e o próprio cron.
+Cada cliente fica em `/var/www/fluxhelp/<cliente>`, com banco e usuário MySQL próprios, um site no Nginx, HTTPS e o próprio cron.
 
 ### Preparar o servidor (uma vez, Ubuntu 24.04)
 
@@ -62,16 +62,16 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt in
 ```
 
 1. **Usuário de deploy** (é ele quem roda os scripts, nunca o root): `sudo adduser deploy && sudo usermod -aG sudo,www-data deploy`.
-2. **Pasta dos clientes:** `sudo mkdir -p /var/www/fluxdesk && sudo chown deploy:www-data /var/www/fluxdesk`.
-3. **Acesso ao repositório (privado):** como `deploy`, gere uma chave (`ssh-keygen -t ed25519`) e cadastre a pública no GitHub em *Settings → Deploy keys* do repositório (só leitura). Depois clone uma cópia de referência, de onde os scripts são rodados: `git clone git@github.com:GuiBarela/fluxdesk.git ~/fluxdesk`.
+2. **Pasta dos clientes:** `sudo mkdir -p /var/www/fluxhelp && sudo chown deploy:www-data /var/www/fluxhelp`.
+3. **Acesso ao repositório (privado):** como `deploy`, gere uma chave (`ssh-keygen -t ed25519`) e cadastre a pública no GitHub em *Settings → Deploy keys* do repositório (só leitura). Depois clone uma cópia de referência, de onde os scripts são rodados: `git clone git@github.com:GuiBarela/fluxhelp.git ~/fluxhelp`.
 4. **MySQL:** crie um usuário só para criar os bancos dos clientes e guarde a senha no `~/.my.cnf` do `deploy` (`chmod 600`):
    ```sql
-   CREATE USER 'fluxdesk_admin'@'localhost' IDENTIFIED BY 'senha-forte';
-   GRANT ALL PRIVILEGES ON *.* TO 'fluxdesk_admin'@'localhost' WITH GRANT OPTION;
+   CREATE USER 'fluxhelp_admin'@'localhost' IDENTIFIED BY 'senha-forte';
+   GRANT ALL PRIVILEGES ON *.* TO 'fluxhelp_admin'@'localhost' WITH GRANT OPTION;
    ```
    ```ini
    [client]
-   user=fluxdesk_admin
+   user=fluxhelp_admin
    password=senha-forte
    ```
 5. **PHP:** em `/etc/php/8.3/fpm/php.ini`, ajuste `upload_max_filesize = 10M` e `post_max_size = 60M` (anexos de chamados).
@@ -82,24 +82,24 @@ curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt in
 O DNS do domínio do cliente precisa apontar para o servidor antes (para o HTTPS funcionar). Então, como `deploy`:
 
 ```bash
-bash ~/fluxdesk/scripts/novo-cliente.sh --cliente acme --dominio acme.fluxdesk.com.br \
+bash ~/fluxhelp/scripts/novo-cliente.sh --cliente acme --dominio acme.fluxhelp.com.br \
     --admin-nome "Maria Souza" --admin-email maria@acme.com.br \
-    --empresa "Acme Ltda" --cor "#0f766e" --email-certbot voce@fluxdesk.com.br
+    --empresa "Acme Ltda" --cor "#0f766e" --email-certbot voce@fluxhelp.com.br
 ```
 
 O script confere se o cliente ainda não existe e então cria a pasta, o banco e o usuário MySQL (com senha aleatória), o `.env` de produção, instala as dependências, roda as migrations, aplica a marca, configura o Nginx, o HTTPS e o cron. No fim, mostra um **link para o administrador do cliente criar a própria senha** (vale 24 h; depois disso, ele usa "Esqueci minha senha" ou você roda `php artisan helpdesk:admin --nome=... --email=... --link` na pasta do cliente). Se algo falhar, nada é apagado e o script mostra os comandos para limpar.
 
-Para os e-mails já saírem pelo seu serviço de envio, defina antes as variáveis `FLUXDESK_MAIL_HOST`, `FLUXDESK_MAIL_PORT`, `FLUXDESK_MAIL_USERNAME`, `FLUXDESK_MAIL_PASSWORD` e `FLUXDESK_MAIL_FROM` (por exemplo no `~/.bashrc` do `deploy`); sem elas, os e-mails do cliente só vão para o log até ele configurar o SMTP próprio. Depois de criar, guarde a `APP_KEY` no seu gerenciador de senhas.
+Para os e-mails já saírem pelo seu serviço de envio, defina antes as variáveis `FLUXHELP_MAIL_HOST`, `FLUXHELP_MAIL_PORT`, `FLUXHELP_MAIL_USERNAME`, `FLUXHELP_MAIL_PASSWORD` e `FLUXHELP_MAIL_FROM` (por exemplo no `~/.bashrc` do `deploy`); sem elas, os e-mails do cliente só vão para o log até ele configurar o SMTP próprio. Depois de criar, guarde a `APP_KEY` no seu gerenciador de senhas.
 
-O rodapé e a tela de login mostram o link **Feito com Fluxdesk**, que leva ao site de vendas (`HELPDESK_CREDIT_NAME` e `HELPDESK_CREDIT_URL` no `.env`). Para esconder num cliente (ex.: plano que inclui marca 100% própria), rode na pasta dele `php artisan helpdesk:marca --credito=nao`; para voltar, `--credito=sim`.
+O rodapé e a tela de login mostram o link **Feito com Fluxhelp**, que leva ao site de vendas (`HELPDESK_CREDIT_NAME` e `HELPDESK_CREDIT_URL` no `.env`). Para esconder num cliente (ex.: plano que inclui marca 100% própria), rode na pasta dele `php artisan helpdesk:marca --credito=nao`; para voltar, `--credito=sim`.
 
 ### Atualizar todos os clientes
 
 ```bash
-bash ~/fluxdesk/scripts/atualizar-todos.sh
+bash ~/fluxhelp/scripts/atualizar-todos.sh
 ```
 
-Roda o `atualizar.sh` (abaixo) em cada pasta de `/var/www/fluxdesk`. Se um cliente falhar, ele fica em manutenção e os outros continuam; no fim aparece o resumo.
+Roda o `atualizar.sh` (abaixo) em cada pasta de `/var/www/fluxhelp`. Se um cliente falhar, ele fica em manutenção e os outros continuam; no fim aparece o resumo.
 
 ## Atualizar um cliente
 
@@ -161,24 +161,24 @@ A fila (`QUEUE_CONNECTION=database`) é processada pelo próprio agendador a cad
 
 Cada cliente precisa do **banco**, de `storage/app` (anexos e logo) e da **`APP_KEY`** do `.env`. As chaves de licença do inventário são criptografadas com a `APP_KEY`: sem ela ficam ilegíveis, e quem tiver o banco **e** a chave consegue lê-las. Por isso o backup inteiro deve ser tratado como dado sigiloso (LGPD).
 
-O `scripts/backup-todos.sh` faz tudo isso para todos os clientes do servidor. Cada execução cria `/var/backups/fluxdesk/AAAA-MM-DD_HHMM/<cliente>/` com `banco.sql.gz` e `arquivos.tar.gz` (`.env` + `storage/app`), confere se os arquivos abrem, apaga as cópias com mais de 14 dias e, se configurado, envia uma cópia para fora do servidor. Se um cliente falhar, os outros seguem e o script termina com erro.
+O `scripts/backup-todos.sh` faz tudo isso para todos os clientes do servidor. Cada execução cria `/var/backups/fluxhelp/AAAA-MM-DD_HHMM/<cliente>/` com `banco.sql.gz` e `arquivos.tar.gz` (`.env` + `storage/app`), confere se os arquivos abrem, apaga as cópias com mais de 14 dias e, se configurado, envia uma cópia para fora do servidor. Se um cliente falhar, os outros seguem e o script termina com erro.
 
 ### Configurar (uma vez, no servidor)
 
-1. **Pasta local:** `sudo mkdir -p /var/backups/fluxdesk && sudo chown deploy: /var/backups/fluxdesk && sudo chmod 700 /var/backups/fluxdesk`.
+1. **Pasta local:** `sudo mkdir -p /var/backups/fluxhelp && sudo chown deploy: /var/backups/fluxhelp && sudo chmod 700 /var/backups/fluxhelp`.
 2. **Cópia fora do servidor (obrigatória na prática):** se o servidor for perdido, a cópia local vai junto. Crie um bucket num armazenamento de objetos (Backblaze B2, Wasabi, Amazon S3, Cloudflare R2…), instale o rclone (`sudo apt install -y rclone`) e, como `deploy`, rode `rclone config` duas vezes:
    - um remote do provedor (ex.: `b2`), com uma chave de acesso **só daquele bucket**;
-   - um remote do tipo **crypt** chamado `fluxdesk-cripto` apontando para `b2:nome-do-bucket`. Ele criptografa tudo antes de enviar. **Guarde as duas senhas do crypt no seu gerenciador de senhas**: sem elas, o backup remoto não pode ser lido.
+   - um remote do tipo **crypt** chamado `fluxhelp-cripto` apontando para `b2:nome-do-bucket`. Ele criptografa tudo antes de enviar. **Guarde as duas senhas do crypt no seu gerenciador de senhas**: sem elas, o backup remoto não pode ser lido.
 3. **Aviso se o backup não rodar:** crie uma verificação no [healthchecks.io](https://healthchecks.io) (grátis) com período de 1 dia e tolerância de 2 h, e cadastre seu e-mail ou WhatsApp/Telegram. O script avisa o início, o sucesso e a falha; se ele nem rodar, o healthchecks avisa você.
-4. **Agendar** em `/etc/cron.d/fluxdesk-backup` (todo dia às 3h15):
+4. **Agendar** em `/etc/cron.d/fluxhelp-backup` (todo dia às 3h15):
    ```cron
-   FLUXDESK_BACKUP_REMOTO=fluxdesk-cripto:
-   FLUXDESK_BACKUP_PING=https://hc-ping.com/seu-codigo
-   15 3 * * * deploy bash /home/deploy/fluxdesk/scripts/backup-todos.sh >> /var/backups/fluxdesk/backup.log 2>&1
+   FLUXHELP_BACKUP_REMOTO=fluxhelp-cripto:
+   FLUXHELP_BACKUP_PING=https://hc-ping.com/seu-codigo
+   15 3 * * * deploy bash /home/deploy/fluxhelp/scripts/backup-todos.sh >> /var/backups/fluxhelp/backup.log 2>&1
    ```
-   Rode uma vez à mão (`bash ~/fluxdesk/scripts/backup-todos.sh`) para conferir.
+   Rode uma vez à mão (`bash ~/fluxhelp/scripts/backup-todos.sh`) para conferir.
 
-Opcionais: `FLUXDESK_BACKUP_DIAS` (padrão 14), `FLUXDESK_BACKUP_DIR` e `FLUXDESK_BASE`.
+Opcionais: `FLUXHELP_BACKUP_DIAS` (padrão 14), `FLUXHELP_BACKUP_DIR` e `FLUXHELP_BASE`.
 
 ### Restaurar um cliente
 
@@ -186,14 +186,14 @@ Teste a restauração de vez em quando (num banco de teste): backup que nunca fo
 
 ```bash
 # 1. Baixe a cópia (se o servidor local foi perdido)
-rclone copy fluxdesk-cripto:2026-11-19_0315/acme /tmp/restaurar-acme
+rclone copy fluxhelp-cripto:2026-11-19_0315/acme /tmp/restaurar-acme
 
 # 2. Banco: restaura por cima do banco do cliente (use um banco vazio para testar)
-cd /var/www/fluxdesk/acme && php artisan down
-gunzip -c /tmp/restaurar-acme/banco.sql.gz | mysql fluxdesk_acme
+cd /var/www/fluxhelp/acme && php artisan down
+gunzip -c /tmp/restaurar-acme/banco.sql.gz | mysql fluxhelp_acme
 
 # 3. Arquivos e .env (APP_KEY)
-tar -xzf /tmp/restaurar-acme/arquivos.tar.gz -C /var/www/fluxdesk/acme
+tar -xzf /tmp/restaurar-acme/arquivos.tar.gz -C /var/www/fluxhelp/acme
 php artisan optimize && php artisan up
 ```
 

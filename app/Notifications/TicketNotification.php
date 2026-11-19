@@ -54,7 +54,7 @@ class TicketNotification extends Notification implements ShouldQueue
     /** Identificador do chamado usado nos cabeçalhos Message-ID / References. */
     public static function threadId(Ticket $ticket): string
     {
-        return "chamado-{$ticket->id}@fluxdesk";
+        return "chamado-{$ticket->id}@fluxhelp";
     }
 
     public function toMail(object $notifiable): MailMessage

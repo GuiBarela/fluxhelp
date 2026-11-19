@@ -95,15 +95,15 @@ class ProvisioningCommandsTest extends TestCase
 
     public function test_credit_link_shows_by_default_and_command_hides_it(): void
     {
-        config(['helpdesk.credit.url' => 'https://fluxdesk.com.br', 'helpdesk.credit.name' => 'Fluxdesk']);
+        config(['helpdesk.credit.url' => 'https://fluxhelp.com.br', 'helpdesk.credit.name' => 'Fluxhelp']);
         $user = User::factory()->create();
 
-        $this->get('/login')->assertSee('Feito com Fluxdesk')->assertSee('https://fluxdesk.com.br?utm_source=sistema', false);
-        $this->actingAs($user)->get('/painel')->assertSee('Feito com Fluxdesk');
+        $this->get('/login')->assertSee('Feito com Fluxhelp')->assertSee('https://fluxhelp.com.br?utm_source=sistema', false);
+        $this->actingAs($user)->get('/painel')->assertSee('Feito com Fluxhelp');
 
         $this->artisan('helpdesk:marca', ['--credito' => 'não'])->assertSuccessful();
         $this->assertFalse(Brand::showsCredit());
-        $this->actingAs($user)->get('/painel')->assertDontSee('Feito com Fluxdesk');
+        $this->actingAs($user)->get('/painel')->assertDontSee('Feito com Fluxhelp');
 
         $this->artisan('helpdesk:marca', ['--credito' => 'talvez'])->assertFailed();
         $this->artisan('helpdesk:marca', ['--credito' => 'sim'])->assertSuccessful();

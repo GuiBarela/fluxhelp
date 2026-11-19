@@ -191,7 +191,7 @@ return [
     */
 
     'attributes' => [
-        // Fluxdesk
+        // Fluxhelp
         'category_id' => 'categoria',
         'priority' => 'prioridade',
         'assignee_id' => 'responsável',

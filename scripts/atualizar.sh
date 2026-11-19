@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Fluxdesk — atualiza uma instalação de cliente para a versão mais nova do repositório.
+# Fluxhelp — atualiza uma instalação de cliente para a versão mais nova do repositório.
 #
 # Uso (na pasta da instalação):  bash scripts/atualizar.sh [--forcar] [--sem-backup]
 #   --forcar      roda todos os passos mesmo sem versão nova (ex.: depois de mudar o .env)
@@ -33,7 +33,7 @@ env_valor() {
     grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | sed -e 's/[[:space:]]*#.*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true
 }
 
-[ -f .env ] || { erro "Arquivo .env não encontrado. Esta pasta é uma instalação do Fluxdesk?"; exit 1; }
+[ -f .env ] || { erro "Arquivo .env não encontrado. Esta pasta é uma instalação do Fluxhelp?"; exit 1; }
 
 passo "Conferindo alterações locais"
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -110,4 +110,4 @@ trap - ERR
 passo "Saindo do modo manutenção"
 php artisan up
 
-printf '\n\033[1;32mFluxdesk atualizado: %s → %s\033[0m\n' "$VERSAO_ANTERIOR" "$(git rev-parse --short HEAD)"
+printf '\n\033[1;32mFluxhelp atualizado: %s → %s\033[0m\n' "$VERSAO_ANTERIOR" "$(git rev-parse --short HEAD)"

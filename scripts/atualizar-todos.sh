@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #
-# Fluxdesk — atualiza todas as instalações de clientes deste servidor, uma por vez.
+# Fluxhelp — atualiza todas as instalações de clientes deste servidor, uma por vez.
 #
 # Uso:  bash scripts/atualizar-todos.sh [opções do atualizar.sh, ex.: --forcar]
-#   FLUXDESK_BASE (/var/www/fluxdesk): pasta com uma subpasta por cliente (criadas pelo novo-cliente.sh)
+#   FLUXHELP_BASE (/var/www/fluxhelp): pasta com uma subpasta por cliente (criadas pelo novo-cliente.sh)
 #
 # Cada cliente é independente: se um falhar, ele fica em manutenção e os demais seguem.
 # No fim, mostra o resumo e sai com erro se algum falhou.
 
 set -uo pipefail
 
-BASE="${FLUXDESK_BASE:-/var/www/fluxdesk}"
+BASE="${FLUXHELP_BASE:-/var/www/fluxhelp}"
 OK=() FALHOU=()
 
 shopt -s nullglob

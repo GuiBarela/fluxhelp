@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
  */
 final class Brand
 {
-    public const DEFAULT_NAME = 'Fluxdesk';
+    public const DEFAULT_NAME = 'Fluxhelp';
 
     public const DEFAULT_COLOR = '#4f46e5';
 

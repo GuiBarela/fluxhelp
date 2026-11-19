@@ -1,4 +1,4 @@
-﻿# Fluxdesk — atualiza uma instalação de cliente (Windows) para a versão mais nova do repositório.
+﻿# Fluxhelp — atualiza uma instalação de cliente (Windows) para a versão mais nova do repositório.
 #
 # Uso (na pasta da instalação):
 #   powershell -ExecutionPolicy Bypass -File scripts\atualizar.ps1 [-Forcar] [-SemBackup]
@@ -33,7 +33,7 @@ function EnvValor([string]$nome) {
     return $valor.Trim().Trim('"').Trim("'")
 }
 
-if (-not (Test-Path .env)) { Erro 'Arquivo .env não encontrado. Esta pasta é uma instalação do Fluxdesk?'; exit 1 }
+if (-not (Test-Path .env)) { Erro 'Arquivo .env não encontrado. Esta pasta é uma instalação do Fluxhelp?'; exit 1 }
 
 Passo 'Conferindo alterações locais'
 $alterados = git status --porcelain --untracked-files=no
@@ -124,4 +124,4 @@ try {
 Passo 'Saindo do modo manutenção'
 Executar php @('artisan', 'up')
 
-Write-Host "`nFluxdesk atualizado: $versaoAnterior → $((git rev-parse --short HEAD).Trim())" -ForegroundColor Green
+Write-Host "`nFluxhelp atualizado: $versaoAnterior → $((git rev-parse --short HEAD).Trim())" -ForegroundColor Green

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Fluxdesk — cria a instalação de um cliente novo num servidor Linux (Ubuntu + Nginx + PHP-FPM + MySQL).
+# Fluxhelp — cria a instalação de um cliente novo num servidor Linux (Ubuntu + Nginx + PHP-FPM + MySQL).
 #
 # Uso (como o usuário de deploy, com sudo):
-#   bash scripts/novo-cliente.sh --cliente acme --dominio acme.fluxdesk.com.br \
+#   bash scripts/novo-cliente.sh --cliente acme --dominio acme.fluxhelp.com.br \
 #        --admin-nome "Maria Souza" --admin-email maria@acme.com.br \
-#        [--empresa "Acme Ltda"] [--cor "#0f766e"] [--email-certbot voce@fluxdesk.com.br] [--sem-servidor-web]
+#        [--empresa "Acme Ltda"] [--cor "#0f766e"] [--email-certbot voce@fluxhelp.com.br] [--sem-servidor-web]
 #
 #   --cliente           identificador curto (a-z, 0-9 e -): vira a pasta e o nome do banco
 #   --dominio           endereço do cliente (o DNS já precisa apontar para este servidor)
@@ -15,22 +15,22 @@
 #   --sem-servidor-web  não mexe em Nginx, HTTPS, permissões nem cron (útil para testar)
 #
 # Variáveis opcionais (padrões entre parênteses):
-#   FLUXDESK_BASE (/var/www/fluxdesk)   pasta onde ficam as instalações, uma subpasta por cliente
-#   FLUXDESK_REPO (origin desta pasta)  repositório git do Fluxdesk
-#   FLUXDESK_BRANCH (main)
+#   FLUXHELP_BASE (/var/www/fluxhelp)   pasta onde ficam as instalações, uma subpasta por cliente
+#   FLUXHELP_REPO (origin desta pasta)  repositório git do Fluxhelp
+#   FLUXHELP_BRANCH (main)
 #   MYSQL_ADMIN_USER / MYSQL_ADMIN_PASSWORD (vazios: usa o ~/.my.cnf do usuário de deploy; veja o README)
 #   DB_HOST (127.0.0.1)  WEB_USER (www-data)  PHP_FPM_SOCK (/run/php/php8.3-fpm.sock)
 #   Envio padrão de e-mail (o serviço de envio do servidor, ex.: Brevo ou Amazon SES; sem ele, os e-mails só vão para o log):
-#   FLUXDESK_MAIL_HOST  FLUXDESK_MAIL_PORT (587)  FLUXDESK_MAIL_USERNAME  FLUXDESK_MAIL_PASSWORD
-#   FLUXDESK_MAIL_FROM (ex.: nao-responda@fluxdesk.com.br)
+#   FLUXHELP_MAIL_HOST  FLUXHELP_MAIL_PORT (587)  FLUXHELP_MAIL_USERNAME  FLUXHELP_MAIL_PASSWORD
+#   FLUXHELP_MAIL_FROM (ex.: nao-responda@fluxhelp.com.br)
 
 set -euo pipefail
 umask 002 # arquivos novos graváveis pelo grupo (o www-data também escreve em storage/)
 
 RAIZ_SCRIPT="$(cd "$(dirname "$0")/.." && pwd)"
-BASE="${FLUXDESK_BASE:-/var/www/fluxdesk}"
-REPO="${FLUXDESK_REPO:-$(git -C "$RAIZ_SCRIPT" remote get-url origin)}"
-BRANCH="${FLUXDESK_BRANCH:-main}"
+BASE="${FLUXHELP_BASE:-/var/www/fluxhelp}"
+REPO="${FLUXHELP_REPO:-$(git -C "$RAIZ_SCRIPT" remote get-url origin)}"
+BRANCH="${FLUXHELP_BRANCH:-main}"
 DB_HOST="${DB_HOST:-127.0.0.1}"
 WEB_USER="${WEB_USER:-www-data}"
 PHP_FPM_SOCK="${PHP_FPM_SOCK:-/run/php/php8.3-fpm.sock}"
@@ -67,7 +67,7 @@ for programa in git php composer npm mysql; do
 done
 
 PASTA="$BASE/$CLIENTE"
-BANCO="fluxdesk_${CLIENTE//-/_}"
+BANCO="fluxhelp_${CLIENTE//-/_}"
 USUARIO_BANCO="$BANCO"
 SENHA_BANCO="$(php -r 'echo bin2hex(random_bytes(20));')"
 SUDO=""; [ "$(id -u)" -eq 0 ] || SUDO="sudo"
@@ -91,7 +91,7 @@ falhou() {
 trap falhou ERR
 
 # ---- Código ------------------------------------------------------------------
-passo "Baixando o Fluxdesk em $PASTA"
+passo "Baixando o Fluxhelp em $PASTA"
 mkdir -p "$BASE"
 git clone --quiet --branch "$BRANCH" "$REPO" "$PASTA"
 CRIADOS+=("rm -rf '$PASTA'")
@@ -132,18 +132,18 @@ definir_env DB_HOST "$DB_HOST"
 definir_env DB_DATABASE "$BANCO"
 definir_env DB_USERNAME "$USUARIO_BANCO"
 definir_env DB_PASSWORD "$SENHA_BANCO"
-if [ -n "${FLUXDESK_MAIL_HOST:-}" ]; then
+if [ -n "${FLUXHELP_MAIL_HOST:-}" ]; then
     # Senha entre aspas simples no .env (pode ter qualquer caractere, menos aspas simples)
-    case "${FLUXDESK_MAIL_PASSWORD:-}" in *"'"*) erro "FLUXDESK_MAIL_PASSWORD não pode ter aspas simples."; exit 1 ;; esac
+    case "${FLUXHELP_MAIL_PASSWORD:-}" in *"'"*) erro "FLUXHELP_MAIL_PASSWORD não pode ter aspas simples."; exit 1 ;; esac
     sed -i '/^MAIL_/d' .env
     {
         echo "MAIL_MAILER=smtp"
         echo "MAIL_SCHEME=smtp"
-        echo "MAIL_HOST=$FLUXDESK_MAIL_HOST"
-        echo "MAIL_PORT=${FLUXDESK_MAIL_PORT:-587}"
-        echo "MAIL_USERNAME='${FLUXDESK_MAIL_USERNAME:-}'"
-        echo "MAIL_PASSWORD='${FLUXDESK_MAIL_PASSWORD:-}'"
-        echo "MAIL_FROM_ADDRESS='${FLUXDESK_MAIL_FROM:?defina FLUXDESK_MAIL_FROM junto com FLUXDESK_MAIL_HOST}'"
+        echo "MAIL_HOST=$FLUXHELP_MAIL_HOST"
+        echo "MAIL_PORT=${FLUXHELP_MAIL_PORT:-587}"
+        echo "MAIL_USERNAME='${FLUXHELP_MAIL_USERNAME:-}'"
+        echo "MAIL_PASSWORD='${FLUXHELP_MAIL_PASSWORD:-}'"
+        echo "MAIL_FROM_ADDRESS='${FLUXHELP_MAIL_FROM:?defina FLUXHELP_MAIL_FROM junto com FLUXHELP_MAIL_HOST}'"
     } >> .env
 else
     definir_env MAIL_MAILER log
@@ -182,9 +182,9 @@ if [ "$SERVIDOR_WEB" -eq 1 ]; then
     $SUDO chgrp "$WEB_USER" .env
 
     passo "Nginx"
-    SITE="/etc/nginx/sites-available/fluxdesk-$CLIENTE.conf"
+    SITE="/etc/nginx/sites-available/fluxhelp-$CLIENTE.conf"
     $SUDO tee "$SITE" >/dev/null <<NGINX
-# Fluxdesk — cliente $CLIENTE (gerado por scripts/novo-cliente.sh)
+# Fluxhelp — cliente $CLIENTE (gerado por scripts/novo-cliente.sh)
 server {
     listen 80;
     listen [::]:80;
@@ -220,8 +220,8 @@ server {
     }
 }
 NGINX
-    $SUDO ln -s "$SITE" "/etc/nginx/sites-enabled/fluxdesk-$CLIENTE.conf"
-    CRIADOS+=("sudo rm -f /etc/nginx/sites-enabled/fluxdesk-$CLIENTE.conf $SITE && sudo systemctl reload nginx")
+    $SUDO ln -s "$SITE" "/etc/nginx/sites-enabled/fluxhelp-$CLIENTE.conf"
+    CRIADOS+=("sudo rm -f /etc/nginx/sites-enabled/fluxhelp-$CLIENTE.conf $SITE && sudo systemctl reload nginx")
     $SUDO nginx -t
     $SUDO systemctl reload nginx
 
@@ -233,11 +233,11 @@ NGINX
     fi
 
     passo "Agendador (cron)"
-    $SUDO tee "/etc/cron.d/fluxdesk-$CLIENTE" >/dev/null <<CRON
-# Fluxdesk — cliente $CLIENTE: agendador do Laravel (fila de e-mails, automações, recorrentes, alertas)
+    $SUDO tee "/etc/cron.d/fluxhelp-$CLIENTE" >/dev/null <<CRON
+# Fluxhelp — cliente $CLIENTE: agendador do Laravel (fila de e-mails, automações, recorrentes, alertas)
 * * * * * $WEB_USER cd $PASTA && umask 002 && php artisan schedule:run >> /dev/null 2>&1
 CRON
-    CRIADOS+=("sudo rm -f /etc/cron.d/fluxdesk-$CLIENTE")
+    CRIADOS+=("sudo rm -f /etc/cron.d/fluxhelp-$CLIENTE")
 fi
 
 passo "Caches de produção"
@@ -256,7 +256,7 @@ cat <<FIM
 Falta fazer:
   1. Envie o link acima ao administrador do cliente (ele cria a própria senha).
   2. E-mail: o administrador do cliente pode usar o e-mail da empresa em Gestão → E-mail.
-     Sem isso, vale o envio padrão do servidor (FLUXDESK_MAIL_*; se não estiver definido, os e-mails só vão para o log).
+     Sem isso, vale o envio padrão do servidor (FLUXHELP_MAIL_*; se não estiver definido, os e-mails só vão para o log).
   3. Guarde a APP_KEY do .env no seu gerenciador de senhas: sem ela, as chaves de licença do cliente ficam ilegíveis.
   4. Cadastre $ESQUEMA://$DOMINIO/saude no monitor de disponibilidade (veja "Monitoramento" no README).
 FIM

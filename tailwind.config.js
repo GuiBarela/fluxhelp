@@ -4,7 +4,7 @@ import forms from '@tailwindcss/forms';
 import plugin from 'tailwindcss/plugin';
 
 /*
- * Tema Fluxdesk (claro e escuro)
+ * Tema Fluxhelp (claro e escuro)
  * ------------------------------------------------------------------
  * As cores abaixo NÃO são fixas: cada tom vira uma variável CSS
  * (ex.: --c-gray-100) que muda de valor quando a <html> tem a classe "dark".

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ------------------------------------------------------------------
- * Tema Fluxdesk — ajustes que as variáveis de cor sozinhas não cobrem
+ * Tema Fluxhelp — ajustes que as variáveis de cor sozinhas não cobrem
  * (as cores em si ficam em tailwind.config.js)
  * ------------------------------------------------------------------ */
 @layer base {

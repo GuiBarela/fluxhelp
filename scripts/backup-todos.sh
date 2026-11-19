@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 #
-# Fluxdesk — backup de todos os clientes deste servidor: banco (mysqldump) e arquivos
+# Fluxhelp — backup de todos os clientes deste servidor: banco (mysqldump) e arquivos
 # (storage/app com anexos e logo, e o .env com a APP_KEY), um cliente por vez.
 #
 # Uso:  bash scripts/backup-todos.sh
 #
 # Variáveis (opcionais):
-#   FLUXDESK_BASE          (/var/www/fluxdesk)      pasta com uma subpasta por cliente
-#   FLUXDESK_BACKUP_DIR    (/var/backups/fluxdesk)  onde ficam as cópias locais
-#   FLUXDESK_BACKUP_DIAS   (14)                     quantos dias de cópias manter (local e remoto)
-#   FLUXDESK_BACKUP_REMOTO (vazio)                  destino do rclone fora do servidor, ex.: fluxdesk-cripto:
-#   FLUXDESK_BACKUP_PING   (vazio)                  URL do healthchecks.io avisada no sucesso (e /fail na falha)
+#   FLUXHELP_BASE          (/var/www/fluxhelp)      pasta com uma subpasta por cliente
+#   FLUXHELP_BACKUP_DIR    (/var/backups/fluxhelp)  onde ficam as cópias locais
+#   FLUXHELP_BACKUP_DIAS   (14)                     quantos dias de cópias manter (local e remoto)
+#   FLUXHELP_BACKUP_REMOTO (vazio)                  destino do rclone fora do servidor, ex.: fluxhelp-cripto:
+#   FLUXHELP_BACKUP_PING   (vazio)                  URL do healthchecks.io avisada no sucesso (e /fail na falha)
 #
-# Cada execução cria FLUXDESK_BACKUP_DIR/AAAA-MM-DD_HHMM/<cliente>/{banco.sql.gz,arquivos.tar.gz}.
+# Cada execução cria FLUXHELP_BACKUP_DIR/AAAA-MM-DD_HHMM/<cliente>/{banco.sql.gz,arquivos.tar.gz}.
 # Se um cliente falhar, os outros seguem; no fim, sai com erro se algum falhou.
 
 set -uo pipefail
 umask 077
 
-BASE="${FLUXDESK_BASE:-/var/www/fluxdesk}"
-DESTINO="${FLUXDESK_BACKUP_DIR:-/var/backups/fluxdesk}"
-DIAS="${FLUXDESK_BACKUP_DIAS:-14}"
-REMOTO="${FLUXDESK_BACKUP_REMOTO:-}"
-PING="${FLUXDESK_BACKUP_PING:-}"
+BASE="${FLUXHELP_BASE:-/var/www/fluxhelp}"
+DESTINO="${FLUXHELP_BACKUP_DIR:-/var/backups/fluxhelp}"
+DIAS="${FLUXHELP_BACKUP_DIAS:-14}"
+REMOTO="${FLUXHELP_BACKUP_REMOTO:-}"
+PING="${FLUXHELP_BACKUP_PING:-}"
 
 erro() { printf '\033[1;31m%s\033[0m\n' "$1" >&2; }
 
@@ -32,7 +32,7 @@ avisar_monitor() {
 }
 
 if ! [[ "$DIAS" =~ ^[0-9]+$ ]] || [ "$DIAS" -lt 1 ]; then
-    erro "FLUXDESK_BACKUP_DIAS precisa ser um número de dias (1 ou mais)."
+    erro "FLUXHELP_BACKUP_DIAS precisa ser um número de dias (1 ou mais)."
     exit 1
 fi
 
@@ -121,7 +121,7 @@ if [ -n "$REMOTO" ]; then
         erro "Não consegui apagar as cópias antigas em $REMOTO."
     fi
 else
-    echo "Aviso: FLUXDESK_BACKUP_REMOTO vazio — as cópias ficam só neste servidor."
+    echo "Aviso: FLUXHELP_BACKUP_REMOTO vazio — as cópias ficam só neste servidor."
 fi
 
 # ---- Limpeza local (só pastas com o formato de data deste script) -------------

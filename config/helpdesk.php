@@ -38,7 +38,7 @@ return [
     | Por cliente, liga/desliga com: php artisan helpdesk:marca --credito=nao
     */
     'credit' => [
-        'name' => env('HELPDESK_CREDIT_NAME', 'Fluxdesk'),
-        'url' => env('HELPDESK_CREDIT_URL', 'https://fluxdesk.com.br'),
+        'name' => env('HELPDESK_CREDIT_NAME', 'Fluxhelp'),
+        'url' => env('HELPDESK_CREDIT_URL', 'https://fluxhelp.com.br'),
     ],
 ];

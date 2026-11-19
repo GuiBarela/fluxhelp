@@ -47,14 +47,14 @@ class InboundEmailTest extends TestCase
 
     public function test_parser_cuts_gmail_quote(): void
     {
-        $text = "Ainda não funcionou.\nSegue o print.\n\nEm seg., 17 de nov. de 2026 às 10:00, Fluxdesk <\nchamados@empresa.test> escreveu:\n> Olá, Maria!\n> resposta antiga";
+        $text = "Ainda não funcionou.\nSegue o print.\n\nEm seg., 17 de nov. de 2026 às 10:00, Fluxhelp <\nchamados@empresa.test> escreveu:\n> Olá, Maria!\n> resposta antiga";
 
         $this->assertSame("Ainda não funcionou.\nSegue o print.", (new ReplyParser)->extract($text));
     }
 
     public function test_parser_cuts_outlook_header_block_and_signature(): void
     {
-        $text = "Pode fechar, obrigado!\n\nEnviado do meu iPhone\n\nDe: Fluxdesk <chamados@empresa.test>\nEnviado: segunda-feira, 17 de novembro de 2026 10:00\nPara: Maria\nAssunto: RE: [Chamado #00042]\n\nTexto antigo";
+        $text = "Pode fechar, obrigado!\n\nEnviado do meu iPhone\n\nDe: Fluxhelp <chamados@empresa.test>\nEnviado: segunda-feira, 17 de novembro de 2026 10:00\nPara: Maria\nAssunto: RE: [Chamado #00042]\n\nTexto antigo";
 
         $this->assertSame('Pode fechar, obrigado!', (new ReplyParser)->extract($text));
     }
@@ -92,7 +92,7 @@ class InboundEmailTest extends TestCase
 
         $email = $this->email($ticket, $user->email, 'Oi', [
             'subject' => 'Assunto totalmente diferente',
-            'references' => ['chamado-'.$ticket->id.'.abc123@fluxdesk'],
+            'references' => ['chamado-'.$ticket->id.'.abc123@fluxhelp'],
         ]);
 
         $this->assertSame('registrado', $this->process($email)['status']);

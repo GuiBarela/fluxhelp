@@ -61,7 +61,7 @@ Artisan::command('helpdesk:admin {--nome= : Nome do administrador} {--email= : E
 })->purpose('Cria ou promove um usuário administrador');
 
 // Define a marca da instalação pela linha de comando (a mesma da tela Gestão → Marca).
-Artisan::command('helpdesk:marca {--produto= : Nome do sistema} {--empresa= : Nome da empresa cliente} {--cor= : Cor principal (#rrggbb)} {--credito= : Link "Feito com Fluxdesk": sim ou nao}', function () {
+Artisan::command('helpdesk:marca {--produto= : Nome do sistema} {--empresa= : Nome da empresa cliente} {--cor= : Cor principal (#rrggbb)} {--credito= : Link "Feito com Fluxhelp": sim ou nao}', function () {
     $values = array_filter([
         'marca.produto' => $this->option('produto'),
         'marca.empresa' => $this->option('empresa'),

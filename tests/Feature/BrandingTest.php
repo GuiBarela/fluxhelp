@@ -31,12 +31,12 @@ class BrandingTest extends TestCase
             ->assertOk()->assertSee('Cor principal');
     }
 
-    public function test_defaults_to_fluxdesk_without_saved_brand(): void
+    public function test_defaults_to_fluxhelp_without_saved_brand(): void
     {
-        config(['app.name' => 'Fluxdesk']);
+        config(['app.name' => 'Fluxhelp']);
 
         $this->get('/login')->assertOk()
-            ->assertSee('<title>Fluxdesk</title>', false)
+            ->assertSee('<title>Fluxhelp</title>', false)
             ->assertSee('Acesso restrito a colaboradores.')
             ->assertSee('--c-indigo-500:79 70 229;', false);
     }
@@ -135,6 +135,6 @@ class BrandingTest extends TestCase
      */
     private function validData(array $overrides = []): array
     {
-        return $overrides + ['produto' => 'Fluxdesk', 'empresa' => '', 'cor' => '#4f46e5'];
+        return $overrides + ['produto' => 'Fluxhelp', 'empresa' => '', 'cor' => '#4f46e5'];
     }
 }
