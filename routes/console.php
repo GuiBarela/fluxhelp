@@ -4,6 +4,7 @@ use App\Enums\Role;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\Brand;
+use App\Support\Health;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Password;
@@ -103,3 +104,6 @@ Schedule::command('chamados:automacoes')->everyFiveMinutes()->withoutOverlapping
 
 // Chamados recorrentes (ex.: conferir backup toda segunda às 8h).
 Schedule::command('chamados:recorrentes')->everyFiveMinutes()->withoutOverlapping(10);
+
+// Batimento do agendador, conferido pela rota /saude (monitor de disponibilidade).
+Schedule::call(fn () => Health::recordHeartbeat())->everyMinute()->name('saude:batimento');

@@ -7,6 +7,7 @@ use App\Http\Controllers\BookingController;
 use App\Http\Controllers\CannedReplyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\Inventory\AssetController;
 use App\Http\Controllers\Inventory\ContractController;
 use App\Http\Controllers\Inventory\InfraController;
@@ -22,6 +23,9 @@ use App\Http\Controllers\TicketWatcherController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/painel');
+
+// Monitor de disponibilidade (sem login): banco, agendador e fila.
+Route::get('/saude', HealthController::class)->name('health');
 
 Route::middleware('auth')->group(function () {
     Route::get('/painel', DashboardController::class)->name('dashboard');

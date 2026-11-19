@@ -240,4 +240,5 @@ Falta fazer:
   2. Configure o e-mail (MAIL_*) no $PASTA/.env — hoje os e-mails só vão para o log —
      e depois rode: cd $PASTA && php artisan optimize
   3. Guarde a APP_KEY do .env no seu gerenciador de senhas: sem ela, as chaves de licença do cliente ficam ilegíveis.
+  4. Cadastre $ESQUEMA://$DOMINIO/saude no monitor de disponibilidade (veja "Monitoramento" no README).
 FIM

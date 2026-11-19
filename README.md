@@ -124,9 +124,57 @@ O agendador do Laravel envia a fila de e-mails, lê as respostas por e-mail, rod
 
 A fila (`QUEUE_CONNECTION=database`) é processada pelo próprio agendador a cada minuto. Com mais volume, rode um worker dedicado (Supervisor): `php artisan queue:work --tries=3`.
 
-## Backup e segurança
+## Backup
 
-- Faça backup do **banco**, de `storage/app` (anexos e logo) e da **`APP_KEY`**. As chaves de licença do inventário são criptografadas com a `APP_KEY`: sem ela ficam ilegíveis, e quem tiver o banco **e** a chave consegue lê-las.
+Cada cliente precisa do **banco**, de `storage/app` (anexos e logo) e da **`APP_KEY`** do `.env`. As chaves de licença do inventário são criptografadas com a `APP_KEY`: sem ela ficam ilegíveis, e quem tiver o banco **e** a chave consegue lê-las. Por isso o backup inteiro deve ser tratado como dado sigiloso (LGPD).
+
+O `scripts/backup-todos.sh` faz tudo isso para todos os clientes do servidor. Cada execução cria `/var/backups/fluxdesk/AAAA-MM-DD_HHMM/<cliente>/` com `banco.sql.gz` e `arquivos.tar.gz` (`.env` + `storage/app`), confere se os arquivos abrem, apaga as cópias com mais de 14 dias e, se configurado, envia uma cópia para fora do servidor. Se um cliente falhar, os outros seguem e o script termina com erro.
+
+### Configurar (uma vez, no servidor)
+
+1. **Pasta local:** `sudo mkdir -p /var/backups/fluxdesk && sudo chown deploy: /var/backups/fluxdesk && sudo chmod 700 /var/backups/fluxdesk`.
+2. **Cópia fora do servidor (obrigatória na prática):** se o servidor for perdido, a cópia local vai junto. Crie um bucket num armazenamento de objetos (Backblaze B2, Wasabi, Amazon S3, Cloudflare R2…), instale o rclone (`sudo apt install -y rclone`) e, como `deploy`, rode `rclone config` duas vezes:
+   - um remote do provedor (ex.: `b2`), com uma chave de acesso **só daquele bucket**;
+   - um remote do tipo **crypt** chamado `fluxdesk-cripto` apontando para `b2:nome-do-bucket`. Ele criptografa tudo antes de enviar. **Guarde as duas senhas do crypt no seu gerenciador de senhas**: sem elas, o backup remoto não pode ser lido.
+3. **Aviso se o backup não rodar:** crie uma verificação no [healthchecks.io](https://healthchecks.io) (grátis) com período de 1 dia e tolerância de 2 h, e cadastre seu e-mail ou WhatsApp/Telegram. O script avisa o início, o sucesso e a falha; se ele nem rodar, o healthchecks avisa você.
+4. **Agendar** em `/etc/cron.d/fluxdesk-backup` (todo dia às 3h15):
+   ```cron
+   FLUXDESK_BACKUP_REMOTO=fluxdesk-cripto:
+   FLUXDESK_BACKUP_PING=https://hc-ping.com/seu-codigo
+   15 3 * * * deploy bash /home/deploy/fluxdesk/scripts/backup-todos.sh >> /var/backups/fluxdesk/backup.log 2>&1
+   ```
+   Rode uma vez à mão (`bash ~/fluxdesk/scripts/backup-todos.sh`) para conferir.
+
+Opcionais: `FLUXDESK_BACKUP_DIAS` (padrão 14), `FLUXDESK_BACKUP_DIR` e `FLUXDESK_BASE`.
+
+### Restaurar um cliente
+
+Teste a restauração de vez em quando (num banco de teste): backup que nunca foi restaurado não é garantia.
+
+```bash
+# 1. Baixe a cópia (se o servidor local foi perdido)
+rclone copy fluxdesk-cripto:2026-11-19_0315/acme /tmp/restaurar-acme
+
+# 2. Banco: restaura por cima do banco do cliente (use um banco vazio para testar)
+cd /var/www/fluxdesk/acme && php artisan down
+gunzip -c /tmp/restaurar-acme/banco.sql.gz | mysql fluxdesk_acme
+
+# 3. Arquivos e .env (APP_KEY)
+tar -xzf /tmp/restaurar-acme/arquivos.tar.gz -C /var/www/fluxdesk/acme
+php artisan optimize && php artisan up
+```
+
+Num servidor novo, crie o cliente antes com o `novo-cliente.sh` (mesmo `--cliente` e `--dominio`) e depois siga os passos acima: o `.env` restaurado traz a `APP_KEY` e a senha do banco antigas. Ajuste então a senha do usuário MySQL (`ALTER USER ... IDENTIFIED BY '<DB_PASSWORD do .env>'`).
+
+## Monitoramento
+
+- **Site e agendador fora do ar:** cada cliente tem a rota pública `https://<domínio>/saude`. Ela responde **200** quando o banco, o agendador e a fila estão funcionando, e **503** dizendo o que falhou (sem nenhum dado do cliente). Cadastre essa URL num monitor de disponibilidade, como UptimeRobot ou Better Stack (os planos grátis bastam no começo), conferindo a cada 5 minutos e avisando por e-mail ou app. O agendador parado não derruba o site, mas para os e-mails, as automações e os chamados recorrentes; por isso ele é verificado aqui.
+- **Erros do sistema:** para receber os erros na hora num canal do Slack (ou do Discord, com `/slack` no fim da URL do webhook), acrescente ao `.env` do cliente `LOG_STACK=daily,slack` e `LOG_SLACK_WEBHOOK_URL=<url do webhook>` e rode `php artisan optimize`. Os logs ficam em `storage/logs/`.
+- **Backup:** o healthchecks.io (acima) avisa se o backup falhar ou não rodar.
+- **Disco:** confira com `df -h` de vez em quando; anexos e backups locais crescem com o tempo.
+
+## Segurança
+
 - Use sempre HTTPS. Com `HELPDESK_REGISTRATION=false` (padrão), só o administrador cria contas.
 
 ## Desenvolvimento
