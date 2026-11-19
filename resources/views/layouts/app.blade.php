@@ -10,6 +10,8 @@
 
             @include('layouts.navigation')
 
+            <x-subscription-banner />
+
             <!-- Page Heading -->
             @isset($header)
                 <header class="bg-white shadow">

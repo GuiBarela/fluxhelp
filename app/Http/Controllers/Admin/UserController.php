@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Models\Sector;
 use App\Models\User;
+use App\Support\Subscription;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -44,7 +45,7 @@ class UserController extends Controller
     {
         $data = $this->validated($request);
 
-        User::create($data);
+        Subscription::guardTechnicians(fn () => User::create($data), 'role');
 
         return redirect()->route('admin.users.index')->with('status', 'Usuário criado.');
     }
@@ -67,7 +68,7 @@ class UserController extends Controller
             unset($data['password']);
         }
 
-        $user->update($data);
+        Subscription::guardTechnicians(fn () => $user->update($data), 'role');
 
         return redirect()->route('admin.users.index')->with('status', 'Usuário atualizado.');
     }

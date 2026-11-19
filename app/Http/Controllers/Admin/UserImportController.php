@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Import\UserImporter;
 use App\Support\Spreadsheet\SpreadsheetReader;
 use App\Support\Spreadsheet\SpreadsheetTemplate;
+use App\Support\Subscription;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -36,13 +37,13 @@ class UserImportController extends Controller
             return back()->withErrors(['file' => 'Faltam colunas obrigatórias: '.implode(', ', $missing).'. Use o modelo.']);
         }
 
-        $result = $importer->import(
+        $result = Subscription::guardTechnicians(fn () => $importer->import(
             rows: $sheet['rows'],
             admin: $request->user(),
             updateExisting: $request->boolean('atualizar'),
             addToDirectory: $request->boolean('diretorio'),
             sendWelcome: $request->boolean('boas_vindas'),
-        );
+        ), 'file');
 
         return back()
             ->with('import', $result->toArray())

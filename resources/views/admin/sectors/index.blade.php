@@ -90,6 +90,10 @@
             @csrf
             @method('PUT')
 
+            @error('tecnicos')
+                <div class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>
+            @enderror
+
             @if ($fieldErrors->isNotEmpty())
                 <div class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                     Nada foi salvo. Corrija os campos destacados em vermelho e clique em Salvar alterações de novo.

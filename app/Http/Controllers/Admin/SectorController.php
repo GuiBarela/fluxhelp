@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\Sector;
 use App\Models\User;
+use App\Support\Subscription;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -43,39 +44,42 @@ class SectorController extends Controller
 
         $counts = ['criado' => 0, 'atualizado' => 0, 'excluído' => 0];
 
-        DB::transaction(function () use ($input, $existing, &$counts) {
-            foreach ($input as $key => $row) {
-                $sector = $this->existing($key, $existing);
+        // Função comum (não "fn"): precisa alterar $counts por referência
+        Subscription::guardTechnicians(function () use ($input, $existing, &$counts) {
+            DB::transaction(function () use ($input, $existing, &$counts) {
+                foreach ($input as $key => $row) {
+                    $sector = $this->existing($key, $existing);
 
-                if ($this->isDeleted($row)) {
-                    if ($sector) {
-                        $sector->delete();
-                        $counts['excluído']++;
+                    if ($this->isDeleted($row)) {
+                        if ($sector) {
+                            $sector->delete();
+                            $counts['excluído']++;
+                        }
+
+                        continue;
                     }
 
-                    continue;
+                    $permissions = array_map(fn ($p) => Permission::from($p), $row['permissions'] ?? []);
+                    $sector ??= new Sector;
+                    $before = $sector->exists ? [$sector->name, $sector->description, $sector->manager_id, $sector->permissions()->pluck('permission')->sort()->values()->all()] : null;
+
+                    $sector->fill([
+                        'name' => trim($row['name']),
+                        'description' => filled($row['description'] ?? null) ? trim($row['description']) : null,
+                        'manager_id' => filled($row['manager_id'] ?? null) ? (int) $row['manager_id'] : null,
+                    ])->save();
+                    $sector->syncPermissions($permissions);
+
+                    $after = [$sector->name, $sector->description, $sector->manager_id, $sector->permissions()->pluck('permission')->sort()->values()->all()];
+
+                    if ($before === null) {
+                        $counts['criado']++;
+                    } elseif ($before !== $after) {
+                        $counts['atualizado']++;
+                    }
                 }
-
-                $permissions = array_map(fn ($p) => Permission::from($p), $row['permissions'] ?? []);
-                $sector ??= new Sector;
-                $before = $sector->exists ? [$sector->name, $sector->description, $sector->manager_id, $sector->permissions()->pluck('permission')->sort()->values()->all()] : null;
-
-                $sector->fill([
-                    'name' => trim($row['name']),
-                    'description' => filled($row['description'] ?? null) ? trim($row['description']) : null,
-                    'manager_id' => filled($row['manager_id'] ?? null) ? (int) $row['manager_id'] : null,
-                ])->save();
-                $sector->syncPermissions($permissions);
-
-                $after = [$sector->name, $sector->description, $sector->manager_id, $sector->permissions()->pluck('permission')->sort()->values()->all()];
-
-                if ($before === null) {
-                    $counts['criado']++;
-                } elseif ($before !== $after) {
-                    $counts['atualizado']++;
-                }
-            }
-        });
+            });
+        }, 'tecnicos');
 
         $summary = collect($counts)->filter()->map(fn ($n, $label) => "{$n} {$label}".($n > 1 ? 's' : ''))->join(', ');
 

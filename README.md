@@ -127,6 +127,27 @@ Cada cliente escolhe em **Gestão → E-mail** (só administradores):
 As senhas ficam no banco criptografadas com a `APP_KEY` (se a chave mudar, é preciso digitá-las de novo). A tela tem botões para enviar um e-mail de teste e testar a caixa de respostas. As variáveis `HELPDESK_INBOUND_*` e `HELPDESK_IMAP_*` do `.env` só valem enquanto a tela não for salva.
 
 
+## Assinatura (cobrança)
+
+A situação de cada cliente é definida pelo comando abaixo, rodado na pasta dele. Quem roda é o painel central de cobrança (ou você, à mão). Sem nada definido, o cliente fica **ativo e sem limite**.
+
+```bash
+php artisan helpdesk:assinatura                                   # mostra a situação atual
+php artisan helpdesk:assinatura --situacao=teste --teste-ate=2026-12-03 --plano=Equipe --tecnicos=10
+php artisan helpdesk:assinatura --situacao=pendente --vencimento=2026-12-05 --link-pagamento=https://...
+php artisan helpdesk:assinatura --situacao=ativa --vencimento=nenhum --link-pagamento=nenhum
+```
+
+| Situação | O que acontece |
+|---|---|
+| `ativa` | Normal. |
+| `teste` | Faixa "Teste grátis até ..." para os administradores. |
+| `pendente` | Faixa de pagamento pendente com o botão **Pagar agora** (link da fatura), só para os administradores. |
+| `leitura` | Todos podem consultar, mas ninguém cria nem altera nada (entrar, sair e trocar a senha continuam). As respostas por e-mail, as automações e os chamados recorrentes ficam parados até liberar. |
+| `bloqueada` | Todas as telas mostram "Acesso suspenso"; o administrador vê o link de pagamento. Nenhum dado é apagado. |
+
+`--tecnicos` limita quantas pessoas atendem chamados (administradores contam; `0` = sem limite). Passando do limite, o sistema não deixa cadastrar, importar nem liberar "Atender chamados" para mais ninguém; quem já está continua. A rota `/saude` funciona em todas as situações.
+
 ## Agendador e fila
 
 O agendador do Laravel envia a fila de e-mails, lê as respostas por e-mail, roda as automações de chamados, abre os chamados recorrentes e manda os alertas de vencimento. Ele precisa ficar ligado:
