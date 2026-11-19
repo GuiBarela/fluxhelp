@@ -31,6 +31,12 @@ final class Brand
     }
 
     /** Nome da empresa cliente (opcional). */
+    /** Mostra o link "Feito com ..." (padrão: sim; desliga com helpdesk:marca --credito=nao). */
+    public static function showsCredit(): bool
+    {
+        return self::setting('marca.credito') !== false && filled(config('helpdesk.credit.url'));
+    }
+
     public static function company(): ?string
     {
         $company = self::setting('marca.empresa');

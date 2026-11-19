@@ -47,6 +47,7 @@
 
             <footer class="py-8 text-center text-xs text-gray-400">
                 {{ collect([\App\Support\Brand::name(), \App\Support\Brand::company()])->filter()->implode(' · ') }}
+                <x-credit class="block mt-1" />
             </footer>
         </div>
     </body>

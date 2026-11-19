@@ -91,6 +91,8 @@ O script confere se o cliente ainda não existe e então cria a pasta, o banco e
 
 Para os e-mails já saírem pelo seu serviço de envio, defina antes as variáveis `FLUXDESK_MAIL_HOST`, `FLUXDESK_MAIL_PORT`, `FLUXDESK_MAIL_USERNAME`, `FLUXDESK_MAIL_PASSWORD` e `FLUXDESK_MAIL_FROM` (por exemplo no `~/.bashrc` do `deploy`); sem elas, os e-mails do cliente só vão para o log até ele configurar o SMTP próprio. Depois de criar, guarde a `APP_KEY` no seu gerenciador de senhas.
 
+O rodapé e a tela de login mostram o link **Feito com Fluxdesk**, que leva ao site de vendas (`HELPDESK_CREDIT_NAME` e `HELPDESK_CREDIT_URL` no `.env`). Para esconder num cliente (ex.: plano que inclui marca 100% própria), rode na pasta dele `php artisan helpdesk:marca --credito=nao`; para voltar, `--credito=sim`.
+
 ### Atualizar todos os clientes
 
 ```bash

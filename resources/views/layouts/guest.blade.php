@@ -21,6 +21,7 @@
             <p class="mt-6 text-xs text-gray-400">
                 Acesso restrito a colaboradores{{ \App\Support\Brand::company() ? ' '.\App\Support\Brand::company() : '' }}.
             </p>
+            <x-credit class="mt-2 text-xs text-gray-400" />
         </div>
     </body>
 </html>

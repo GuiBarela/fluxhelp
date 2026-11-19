@@ -32,4 +32,13 @@ return [
             'processed_folder' => env('HELPDESK_IMAP_PROCESSED_FOLDER'), // opcional: move os lidos para cá
         ],
     ],
+
+    /*
+    | Link "Feito com ..." no rodapé e na tela de login, de volta para o site de vendas.
+    | Por cliente, liga/desliga com: php artisan helpdesk:marca --credito=nao
+    */
+    'credit' => [
+        'name' => env('HELPDESK_CREDIT_NAME', 'Fluxdesk'),
+        'url' => env('HELPDESK_CREDIT_URL', 'https://fluxdesk.com.br'),
+    ],
 ];

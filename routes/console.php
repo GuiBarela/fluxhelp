@@ -59,12 +59,22 @@ Artisan::command('helpdesk:admin {--nome= : Nome do administrador} {--email= : E
 })->purpose('Cria ou promove um usuário administrador');
 
 // Define a marca da instalação pela linha de comando (a mesma da tela Gestão → Marca).
-Artisan::command('helpdesk:marca {--produto= : Nome do sistema} {--empresa= : Nome da empresa cliente} {--cor= : Cor principal (#rrggbb)}', function () {
+Artisan::command('helpdesk:marca {--produto= : Nome do sistema} {--empresa= : Nome da empresa cliente} {--cor= : Cor principal (#rrggbb)} {--credito= : Link "Feito com Fluxdesk": sim ou nao}', function () {
     $values = array_filter([
         'marca.produto' => $this->option('produto'),
         'marca.empresa' => $this->option('empresa'),
         'marca.cor' => $this->option('cor') ? strtolower((string) $this->option('cor')) : null,
     ], fn ($value) => filled($value));
+
+    $credit = $this->option('credito');
+    if ($credit !== null) {
+        $credit = Str::lower(Str::ascii(trim((string) $credit)));
+        if (! in_array($credit, ['sim', 'nao'], true)) {
+            $this->error('Use --credito=sim ou --credito=nao.');
+
+            return 1;
+        }
+    }
 
     if (isset($values['marca.cor']) && ! Brand::isHexColor($values['marca.cor'])) {
         $this->error('Informe a cor no formato #RRGGBB (ex.: #4f46e5).');
@@ -72,17 +82,23 @@ Artisan::command('helpdesk:marca {--produto= : Nome do sistema} {--empresa= : No
         return 1;
     }
 
-    if ($values === []) {
-        $this->error('Nada a alterar: use --produto, --empresa e/ou --cor.');
+    if ($values === [] && $credit === null) {
+        $this->error('Nada a alterar: use --produto, --empresa, --cor e/ou --credito.');
 
         return 1;
     }
 
-    Setting::putMany(array_map(fn ($value) => trim((string) $value), $values));
-    $this->info('Marca atualizada: '.Brand::name().(Brand::company() ? ' · '.Brand::company() : '').' ('.Brand::color().').');
+    $values = array_map(fn ($value) => trim((string) $value), $values);
+    if ($credit !== null) {
+        $values['marca.credito'] = $credit === 'sim';
+    }
+
+    Setting::putMany($values);
+    $this->info('Marca atualizada: '.Brand::name().(Brand::company() ? ' · '.Brand::company() : '').' ('.Brand::color().').'
+        .' Link "Feito com": '.(Brand::showsCredit() ? 'aparece' : 'escondido').'.');
 
     return 0;
-})->purpose('Define nome do sistema, empresa e cor da marca');
+})->purpose('Define nome do sistema, empresa, cor da marca e o link "Feito com"');
 
 // Lê a caixa de chamados a cada minuto (só faz algo se HELPDESK_INBOUND_ENABLED=true).
 // Para o agendador rodar, deixe "php artisan schedule:work" ligado (veja o README).
