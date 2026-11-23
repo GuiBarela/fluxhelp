@@ -210,6 +210,10 @@ Num servidor novo, crie o cliente antes com o `novo-cliente.sh` (mesmo `--client
 
 - Use sempre HTTPS. Com `HELPDESK_REGISTRATION=false` (padrão), só o administrador cria contas.
 
+## Site de vendas
+
+A landing page fica em `site/index.html`: um arquivo só, sem servidor. Para ver no computador: `php -S 127.0.0.1:8020 -t site`. Para publicar, use um serviço de site estático (ex.: Cloudflare Pages, apontando para a pasta `site`) no domínio fluxhelp.com.br. O botão **Entrar** leva para `https://<empresa>.fluxhelp.com.br/login`.
+
 ## Desenvolvimento
 
 ```bash

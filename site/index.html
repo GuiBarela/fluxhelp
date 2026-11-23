@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fluxhelp</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Portal de TI para empresas: chamados com prazo em horário comercial, catálogo de serviços com aprovação e inventário, com o nome e a cor da sua empresa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: faixa de cabeçalho, hero em duas colunas (texto + fila de chamados ao vivo), seções em largura de leitura sobre um fundo azul-ardósia. */
+:root {
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --ink: #161a2c;
+  --muted: #5a6078;
+  --line: #dfe2ec;
+  --brand: #4f46e5;
+  --brand-soft: #ecebfd;
+  --on-brand: #ffffff;
+  --ok: #15803d;
+  --warn: #b45309;
+  --late: #b91c1c;
+  --ok-bg: #e7f6ec;
+  --warn-bg: #fdf1e1;
+  --late-bg: #fdeaea;
+  --font-display: "Familjen Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1220; --surface: #171b2e; --ink: #e8eaf4; --muted: #9aa0ba; --line: #2a2f48;
+    --brand-soft: #23214a; --ok: #4ade80; --warn: #fbbf24; --late: #f87171;
+    --ok-bg: #12291c; --warn-bg: #2d2210; --late-bg: #301617; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1220; --surface: #171b2e; --ink: #e8eaf4; --muted: #9aa0ba; --line: #2a2f48;
+  --brand-soft: #23214a; --ok: #4ade80; --warn: #fbbf24; --late: #f87171;
+  --ok-bg: #12291c; --warn-bg: #2d2210; --late-bg: #301617; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 400 1rem/1.6 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1120px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.12; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2.2rem, 5.2vw, 3.6rem); font-weight: 700; }
+h2 { font-size: clamp(1.6rem, 3.4vw, 2.3rem); font-weight: 700; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; }
+a { color: inherit; }
+.eyebrow { font: 600 0.78rem/1 var(--font-body); text-transform: uppercase; letter-spacing: 0.09em; color: var(--brand); }
+.lead { font-size: 1.15rem; color: var(--muted); max-width: 34em; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 8px;
+  font: 600 0.98rem/1 var(--font-body); text-decoration: none; border: 1px solid transparent; cursor: pointer;
+  transition: transform .15s ease, background-color .2s ease;
+}
+.btn-primary { background: var(--brand); color: var(--on-brand); }
+.btn-primary:hover { transform: translateY(-1px); }
+.btn-ghost { border-color: var(--line); background: var(--surface); color: var(--ink); }
+
+/* ---- Cabeçalho ---- */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+header.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line);
+}
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; }
+.logo { display: flex; align-items: center; gap: 10px; font: 700 1.25rem/1 var(--font-display); text-decoration: none; }
+.mark { width: 30px; height: 30px; border-radius: 8px; background: var(--brand); display: grid; align-content: center; gap: 3px; padding: 0 7px; transition: background-color .3s ease; }
+.mark i { display: block; height: 3px; border-radius: 2px; background: var(--on-brand); }
+.mark i:nth-child(2) { width: 75%; } .mark i:nth-child(3) { width: 50%; }
+nav.links { display: flex; gap: 24px; font-weight: 500; color: var(--muted); }
+nav.links a { text-decoration: none; }
+nav.links a:hover { color: var(--ink); }
+@media (max-width: 760px) { nav.links { display: none; } .top .btn { padding: 10px 14px; font-size: .9rem; } }
+
+/* ---- Hero ---- */
+.hero .wrap { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; padding-block: 72px 64px; }
+.hero-text { display: grid; gap: 22px; min-width: 0; }
+.hero-cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero-note { font-size: .9rem; color: var(--muted); }
+@media (max-width: 900px) { .hero .wrap { grid-template-columns: 1fr; gap: 40px; padding-block: 48px; } }
+
+/* Fila de chamados (demonstração) */
+.queue { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 24px 60px -30px rgba(22, 26, 44, .35); overflow: hidden; min-width: 0; }
+.queue-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.queue-head strong { font: 600 .95rem/1 var(--font-display); }
+.queue-head span { font-size: .8rem; color: var(--muted); }
+.ticket { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.ticket:last-child { border-bottom: 0; }
+.ticket .num { font-family: var(--font-mono); font-size: .85rem; color: var(--brand); transition: color .3s ease; }
+.ticket .title { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket .meta { grid-column: 2 / 4; font-size: .8rem; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sla { font: 500 .75rem/1 var(--font-mono); padding: 5px 8px; border-radius: 999px; white-space: nowrap; }
+.sla.ok { color: var(--ok); background: var(--ok-bg); }
+.sla.warn { color: var(--warn); background: var(--warn-bg); }
+.sla.late { color: var(--late); background: var(--late-bg); }
+.bar { flex: 1 1 80px; max-width: 140px; height: 4px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.bar b { display: block; height: 100%; border-radius: 4px; }
+.bar.ok b { background: var(--ok); } .bar.warn b { background: var(--warn); } .bar.late b { background: var(--late); }
+.queue-foot { padding: 12px 18px; font-size: .78rem; color: var(--muted); background: var(--bg); }
+
+/* ---- Seções ---- */
+section { padding-block: 72px; }
+section + section { border-top: 1px solid var(--line); }
+.section-head { display: grid; gap: 12px; max-width: 640px; margin-bottom: 40px; }
+
+.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 40px; }
+.feature { display: grid; gap: 8px; align-content: start; }
+.feature p { color: var(--muted); font-size: .97rem; }
+.feature h3 { display: flex; gap: 10px; align-items: baseline; }
+.feature h3::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--brand); transform: translateY(-2px); transition: background-color .3s ease; }
+@media (max-width: 900px) { .features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .features { grid-template-columns: 1fr; } }
+
+/* Marca */
+.brand .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+.brand-text { display: grid; gap: 16px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.swatch { display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 500 .9rem/1 var(--font-body); cursor: pointer; }
+.swatch i { width: 22px; height: 22px; border-radius: 50%; }
+.swatch[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.preview { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.preview-bar { display: flex; align-items: center; gap: 10px; padding: 14px 18px; background: var(--brand); color: var(--on-brand); font: 600 1rem/1 var(--font-display); transition: background-color .3s ease; }
+.preview-bar .mark { background: var(--on-brand); }
+.preview-bar .mark i { background: var(--brand); transition: background-color .3s ease; }
+.preview-body { display: grid; gap: 14px; padding: 20px 18px; }
+.preview-body .row { display: flex; justify-content: space-between; gap: 12px; font-size: .92rem; }
+.preview-body .row span:last-child { color: var(--muted); }
+.preview-body .btn { justify-self: start; }
+@media (max-width: 900px) { .brand .wrap { grid-template-columns: 1fr; gap: 32px; } }
+
+/* Segurança */
+.trust { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.trust div { padding: 24px; display: grid; gap: 6px; }
+.trust div:nth-child(odd) { border-right: 1px solid var(--line); }
+.trust div:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+.trust p { color: var(--muted); font-size: .95rem; }
+@media (max-width: 640px) {
+  .trust { grid-template-columns: 1fr; }
+  .trust div:nth-child(odd) { border-right: 0; }
+  .trust div:not(:last-child) { border-bottom: 1px solid var(--line); }
+}
+
+/* Como funciona (sequência real) */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; counter-reset: passo; list-style: none; padding: 0; margin: 0; }
+.steps li { display: grid; gap: 8px; align-content: start; counter-increment: passo; }
+.steps li::before { content: counter(passo); font: 700 1rem/1 var(--font-mono); width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--brand); color: var(--brand); }
+.steps p { color: var(--muted); font-size: .97rem; }
+@media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
+
+/* Planos */
+.plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.plan { display: grid; grid-template-rows: auto auto 1fr auto; gap: 16px; padding: 28px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.plan.featured { border: 2px solid var(--brand); }
+.plan .price { font: 700 2rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.plan .price small { font: 400 .9rem/1 var(--font-body); color: var(--muted); }
+.plan ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: .95rem; align-content: start; }
+.plan li { display: flex; gap: 8px; }
+.plan li::before { content: "✓"; color: var(--brand); font-weight: 700; }
+.plan .who { color: var(--muted); font-size: .92rem; }
+.plans-note { margin-top: 20px; font-size: .9rem; color: var(--muted); }
+@media (max-width: 900px) { .plans { grid-template-columns: 1fr; max-width: 460px; } }
+
+/* FAQ */
+.faq { display: grid; gap: 0; max-width: 760px; }
+.faq details { border-bottom: 1px solid var(--line); padding-block: 18px; }
+.faq summary { cursor: pointer; font: 600 1.05rem/1.4 var(--font-display); list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-family: var(--font-mono); color: var(--brand); }
+.faq details[open] summary::after { content: "–"; }
+.faq details p { margin-top: 10px; color: var(--muted); }
+
+/* Contato */
+.contact-box { display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center; padding: 40px; border-radius: 14px; background: var(--brand); color: var(--on-brand); transition: background-color .3s ease; }
+.contact-box .lead { color: inherit; opacity: .9; }
+.contact-box h2 { color: inherit; }
+.contact-card { display: grid; gap: 12px; background: var(--surface); color: var(--ink); border-radius: var(--radius); padding: 22px; min-width: 0; }
+.contact-card .label { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.contact-line { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.contact-line .mono { font-size: 1.05rem; user-select: all; overflow-wrap: anywhere; }
+.whats { padding: 9px 14px; font-size: .88rem; }
+.copy { font: 500 .85rem/1 var(--font-body); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+@media (max-width: 760px) { .contact-box { grid-template-columns: 1fr; padding: 28px 20px; gap: 24px; } }
+
+/* Entrar */
+.top-actions { display: flex; gap: 8px; align-items: center; }
+dialog#login-dialog { width: min(480px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); }
+dialog#login-dialog::backdrop { background: rgba(15, 18, 32, .55); }
+#login-form { display: grid; gap: 12px; padding: 28px 24px 24px; }
+#login-form h2 { font-size: 1.35rem; }
+#login-form p { color: var(--muted); font-size: .95rem; }
+.field-label { font-weight: 600; font-size: .9rem; margin-top: 4px; }
+.slug-field { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-family: var(--font-mono); font-size: .9rem; overflow: hidden; }
+.slug-field span { color: var(--muted); padding: 0 8px; white-space: nowrap; }
+.slug-field span:first-child { padding-right: 0; }
+.slug-field input { flex: 1; min-width: 0; border: 0; background: var(--surface); color: var(--ink); padding: 12px 8px; font: inherit; }
+.slug-field:focus-within { outline: 3px solid var(--brand); outline-offset: 1px; }
+.slug-field input:focus { outline: none; }
+#login-form .field-error { color: var(--late); font-size: .88rem; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+@media (max-width: 480px) { .slug-field span:first-child { display: none; } .slug-field span:last-child { padding-left: 2px; } .top .btn-ghost { padding: 10px 12px; } }
+
+footer { padding-block: 32px 40px; color: var(--muted); font-size: .88rem; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#inicio" aria-label="Fluxhelp, início"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Fluxhelp</a>
+    <nav class="links" aria-label="Seções">
+      <a href="#recursos">Recursos</a>
+      <a href="#marca">Sua marca</a>
+      <a href="#planos">Planos</a>
+      <a href="#duvidas">Dúvidas</a>
+    </nav>
+    <div class="top-actions">
+      <button type="button" class="btn btn-ghost" id="open-login">Entrar</button>
+      <a class="btn btn-primary" href="#contato">Pedir demonstração</a>
+    </div>
+  </div>
+</header>
+
+<dialog id="login-dialog" aria-labelledby="login-title">
+  <form id="login-form" novalidate>
+    <h2 id="login-title">Entrar no sistema da sua empresa</h2>
+    <p>Digite o endereço que a TI da sua empresa passou.</p>
+    <label for="portal-slug" class="field-label">Endereço da empresa</label>
+    <div class="slug-field">
+      <span aria-hidden="true">https://</span>
+      <input id="portal-slug" name="slug" type="text" inputmode="url" autocomplete="organization" autocapitalize="none" spellcheck="false" placeholder="suaempresa" required>
+      <span aria-hidden="true">.fluxhelp.com.br</span>
+    </div>
+    <p class="field-error" id="slug-error" hidden>Use só letras sem acento, números e hífen. Exemplo: acme</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost" id="close-login">Cancelar</button>
+      <button type="submit" class="btn btn-primary">Continuar</button>
+    </div>
+  </form>
+</dialog>
+
+<main id="inicio">
+  <div class="hero">
+    <div class="wrap">
+      <div class="hero-text">
+        <span class="eyebrow">Portal de TI para empresas</span>
+        <h1>Cada chamado com prazo, dono e histórico.</h1>
+        <p class="lead">O Fluxhelp organiza os pedidos à TI, o catálogo de serviços e o inventário num só lugar. O prazo conta só no horário comercial, e o sistema leva o nome e a cor da sua empresa.</p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#contato">Pedir demonstração</a>
+          <a class="btn btn-ghost" href="#recursos">Ver recursos</a>
+        </div>
+        <p class="hero-note">Instalação própria para cada empresa. Sem limite de colaboradores abrindo chamados.</p>
+      </div>
+
+      <div class="queue" role="img" aria-label="Exemplo de fila de chamados com o prazo de cada um">
+        <div class="queue-head"><strong>Fila da TI</strong><span>Exemplo · seg, 10:12</span></div>
+        <div class="ticket">
+          <span class="num">#1042</span><span class="title">Impressora do financeiro não imprime</span><span class="sla late">atrasado 25 min</span>
+          <div class="meta"><span class="bar late"><b style="width:100%"></b></span>Alta · Ana (TI)</div>
+        </div>
+        <div class="ticket">
+          <span class="num">#1047</span><span class="title">Acesso à pasta de contratos</span><span class="sla warn">vence em 1h40 úteis</span>
+          <div class="meta"><span class="bar warn"><b style="width:78%"></b></span>Catálogo · aprovado pelo gestor</div>
+        </div>
+        <div class="ticket">
+          <span class="num">#1051</span><span class="title">Notebook novo para a Júlia (Comercial)</span><span class="sla ok">vence qui, 14:00</span>
+          <div class="meta"><span class="bar ok"><b style="width:30%"></b></span>Catálogo · ativo NB-0318 reservado</div>
+        </div>
+        <div class="ticket">
+          <span class="num">#1052</span><span class="title">Conferir backup do servidor</span><span class="sla ok">vence hoje, 17:00</span>
+          <div class="meta"><span class="bar ok"><b style="width:12%"></b></span>Recorrente · toda segunda às 8h</div>
+        </div>
+        <div class="queue-foot">O prazo para nos fins de semana, nos feriados e fora do expediente.</div>
+      </div>
+    </div>
+  </div>
+
+  <section id="recursos">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Recursos</span>
+        <h2>O que a equipe de TI usa no dia a dia</h2>
+        <p class="lead">Tudo incluído em todos os planos, sem módulos pagos à parte.</p>
+      </div>
+      <div class="features">
+        <div class="feature"><h3>Chamados com prazo real</h3><p>Prazo de atendimento e de solução por prioridade, contado só no expediente e sem os feriados que você cadastrar.</p></div>
+        <div class="feature"><h3>Automações</h3><p>Aviso antes de vencer, escalonamento do que atrasou e fechamento automático dos chamados resolvidos.</p></div>
+        <div class="feature"><h3>Catálogo de serviços</h3><p>Pedidos prontos, como acesso, equipamento ou e-mail novo, com formulário próprio e aprovação do gestor.</p></div>
+        <div class="feature"><h3>Chamados recorrentes</h3><p>Tarefas que se repetem, como conferir o backup toda segunda, abrem sozinhas na data certa.</p></div>
+        <div class="feature"><h3>Inventário completo</h3><p>Ativos, estoque, licenças, contratos, servidores e domínios, com aviso antes de vencer garantia, certificado ou domínio.</p></div>
+        <div class="feature"><h3>Respostas por e-mail</h3><p>O colaborador responde ao e-mail do chamado e a resposta entra no histórico, sem precisar abrir o sistema.</p></div>
+        <div class="feature"><h3>Setores e permissões</h3><p>Cada setor vê e faz só o que precisa. RH cuida do diretório, a TI cuida dos chamados e do inventário.</p></div>
+        <div class="feature"><h3>Salas e diretório</h3><p>Reserva de salas de reunião e a lista de ramais e contatos dos funcionários.</p></div>
+        <div class="feature"><h3>Gráficos de gestão</h3><p>Volume por setor, prazos cumpridos e tempo de solução, com exportação para planilha.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="marca" class="brand">
+    <div class="wrap">
+      <div class="brand-text">
+        <span class="eyebrow">Sua marca</span>
+        <h2>Os colaboradores veem a sua empresa, não a nossa</h2>
+        <p class="lead">O administrador troca o nome do sistema, o logo e a cor principal numa tela, sem programador. A cor vale para o sistema e para os e-mails.</p>
+        <div class="swatches" role="group" aria-label="Experimente uma cor">
+          <button type="button" class="swatch" data-color="#4f46e5" aria-pressed="true"><i style="background:#4f46e5"></i>Índigo</button>
+          <button type="button" class="swatch" data-color="#0f766e" aria-pressed="false"><i style="background:#0f766e"></i>Verde-petróleo</button>
+          <button type="button" class="swatch" data-color="#c2410c" aria-pressed="false"><i style="background:#c2410c"></i>Laranja</button>
+          <button type="button" class="swatch" data-color="#be123c" aria-pressed="false"><i style="background:#be123c"></i>Rubi</button>
+        </div>
+      </div>
+      <div class="preview" aria-label="Prévia do sistema com a cor escolhida">
+        <div class="preview-bar"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Portal TI · Sua Empresa</div>
+        <div class="preview-body">
+          <div class="row"><span class="mono">#1047 Acesso à pasta de contratos</span><span>Em andamento</span></div>
+          <div class="row"><span class="mono">#1051 Notebook novo</span><span>Aguardando aprovação</span></div>
+          <a class="btn btn-primary" href="#contato">Abrir chamado</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="seguranca">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Dados e segurança</span>
+        <h2>Os dados da sua empresa ficam separados</h2>
+      </div>
+      <div class="trust">
+        <div><h3>Instalação exclusiva</h3><p>Cada empresa tem o próprio sistema, o próprio banco de dados e o próprio endereço. Nada é compartilhado com outros clientes.</p></div>
+        <div><h3>Backup diário criptografado</h3><p>Cópia de tudo todo dia, guardada criptografada fora do servidor.</p></div>
+        <div><h3>Conexão segura</h3><p>Acesso só por HTTPS. Contas criadas pelo administrador da sua empresa.</p></div>
+        <div><h3>Monitorado o tempo todo</h3><p>Se o sistema, o agendador ou a fila de e-mails param, nós somos avisados na hora.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="como-funciona">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Como começar</span>
+        <h2>Do primeiro contato ao primeiro chamado</h2>
+      </div>
+      <ol class="steps">
+        <li><h3>Demonstração</h3><p>Mostramos o sistema com dados de exemplo e entendemos como sua TI atende hoje.</p></li>
+        <li><h3>Implantação</h3><p>Criamos sua instalação com endereço próprio. Você importa os usuários por planilha do Excel e ajusta a marca.</p></li>
+        <li><h3>Em uso</h3><p>Os colaboradores abrem chamados pelo navegador ou por e-mail. Atualizações e backup ficam por nossa conta.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="planos">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Planos</span>
+        <h2>Preço pelo tamanho da equipe de TI</h2>
+        <p class="lead">Quem abre chamado não conta. Você paga pelos técnicos que atendem.</p>
+      </div>
+      <div class="plans">
+        <div class="plan">
+          <h3>Essencial</h3>
+          <p class="price">R$ 249<small> /mês</small></p>
+          <ul><li>Até 3 técnicos</li><li>Colaboradores ilimitados</li><li>Todos os recursos</li><li>Backup diário</li></ul>
+          <a class="btn btn-ghost" href="#contato">Falar com a gente</a>
+        </div>
+        <div class="plan featured">
+          <h3>Equipe</h3>
+          <p class="price">R$ 549<small> /mês</small></p>
+          <ul><li>Até 10 técnicos</li><li>Colaboradores ilimitados</li><li>Todos os recursos</li><li>Backup diário</li><li>Ajuda na importação dos dados</li></ul>
+          <a class="btn btn-primary" href="#contato">Pedir demonstração</a>
+        </div>
+        <div class="plan">
+          <h3>Empresa</h3>
+          <p class="price">Sob consulta</p>
+          <ul><li>Mais de 10 técnicos</li><li>Servidor dedicado</li><li>Endereço no seu domínio</li><li>Atendimento prioritário</li></ul>
+          <a class="btn btn-ghost" href="#contato">Falar com a gente</a>
+        </div>
+      </div>
+      <p class="plans-note">Valores mensais, sem fidelidade.</p>
+    </div>
+  </section>
+
+  <section id="duvidas">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="eyebrow">Dúvidas</span>
+        <h2>Perguntas frequentes</h2>
+      </div>
+      <div class="faq">
+        <details><summary>Preciso instalar alguma coisa?</summary><p>Não. O Fluxhelp roda no navegador, no computador e no celular. Nós cuidamos do servidor, das atualizações e do backup.</p></details>
+        <details><summary>Consigo trazer os usuários que já tenho?</summary><p>Sim. O administrador importa usuários por planilha do Excel ou CSV, com setor e perfil, e cada pessoa recebe um e-mail para criar a própria senha.</p></details>
+        <details><summary>Os chamados podem chegar por e-mail?</summary><p>As respostas por e-mail entram no histórico do chamado. Para isso, ligamos o sistema a uma caixa de e-mail da sua empresa.</p></details>
+        <details><summary>Como fica o prazo nos feriados?</summary><p>O prazo conta só dentro do expediente que você configurar. Feriados cadastrados e fins de semana não contam.</p></details>
+        <details><summary>E se eu quiser cancelar?</summary><p>Não há fidelidade. Ao cancelar, você recebe uma cópia completa dos seus dados.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="contato">
+    <div class="wrap">
+      <div class="contact-box">
+        <div style="display:grid;gap:14px">
+          <h2>Veja o Fluxhelp funcionando</h2>
+          <p class="lead">Conte quantas pessoas trabalham na TI e como vocês atendem hoje. Marcamos uma demonstração de 30 minutos.</p>
+        </div>
+        <div class="contact-card">
+          <span class="label">E-mail</span>
+          <div class="contact-line"><span class="mono" id="email">contato@fluxhelp.com.br</span><button type="button" class="copy" id="copy-email">Copiar</button></div>
+          <span class="label">WhatsApp</span>
+          <div class="contact-line"><span class="mono">(31) 99243-1400</span><a class="btn btn-primary whats" href="https://wa.me/5531992431400?text=Ol%C3%A1%21%20Quero%20conhecer%20o%20Fluxhelp." target="_blank" rel="noopener">Abrir conversa</a></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap"><span>© 2026 Fluxhelp</span><span>Portal de TI para empresas</span></div>
+</footer>
+
+<script>
+(function () {
+  // ---- Entrar: leva para https://<empresa>.fluxhelp.com.br/login ----
+  var PORTAL_DOMAIN = 'fluxhelp.com.br';
+  var STORAGE_KEY = 'fluxhelp.ultima-empresa';
+  var dialog = document.getElementById('login-dialog');
+  var slugInput = document.getElementById('portal-slug');
+  var slugError = document.getElementById('slug-error');
+
+  document.getElementById('open-login').addEventListener('click', function () {
+    try { slugInput.value = localStorage.getItem(STORAGE_KEY) || ''; } catch (e) {}
+    slugError.hidden = true;
+    dialog.showModal();
+    slugInput.focus();
+  });
+  document.getElementById('close-login').addEventListener('click', function () { dialog.close(); });
+
+  document.getElementById('login-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    // Aceita "acme", "Acme", "acme.fluxhelp.com.br" ou o endereço inteiro colado
+    var slug = slugInput.value.trim().toLowerCase()
+      .replace(/^https?:\/\//, '').split('/')[0]
+      .replace(new RegExp('\\.' + PORTAL_DOMAIN.replace(/\./g, '\\.') + '$'), '');
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,40}[a-z0-9])?$/.test(slug)) {
+      slugError.hidden = false;
+      slugInput.focus();
+      return;
+    }
+    try { localStorage.setItem(STORAGE_KEY, slug); } catch (e) {}
+    window.location.assign('https://' + slug + '.' + PORTAL_DOMAIN + '/login');
+  });
+
+  var root = document.documentElement;
+  var swatches = document.querySelectorAll('.swatch');
+  swatches.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      root.style.setProperty('--brand', btn.dataset.color);
+      swatches.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+    });
+  });
+
+  var copyBtn = document.getElementById('copy-email');
+  copyBtn.addEventListener('click', function () {
+    var email = document.getElementById('email');
+    var done = function () { copyBtn.textContent = 'Copiado'; setTimeout(function () { copyBtn.textContent = 'Copiar'; }, 2000); };
+    var select = function () { var r = document.createRange(); r.selectNodeContents(email); var s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(email.textContent).then(done, select);
+    } else { select(); }
+  });
+})();
+</script>
+</body>
+</html>
