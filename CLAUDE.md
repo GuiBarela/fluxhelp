@@ -1,3 +1,12 @@
+# Fluxhelp
+
+Portal de TI vendido como SaaS (uma instalação por cliente). O painel de cobrança fica no repositório `fluxhelp-central`, e o site de vendas em `site/`.
+
+- Computador novo: siga `MONTAR-AMBIENTE.md`.
+- Responda em português.
+- Nunca faça commit de `.env`, backups `.sql` ou planilhas; nunca faça push sem perguntar.
+- Nunca rode `migrate:fresh` ou `--seed` num banco chamado `helpdesk` (é de outro sistema em produção); o banco de desenvolvimento é `fluxhelp`.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 
