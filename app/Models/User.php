@@ -2,9 +2,10 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\Permission;
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\Role;
+use App\Models\Concerns\Auditable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -21,6 +22,18 @@ use Illuminate\Notifications\Notifiable;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    use Auditable;
+
+    public function auditName(): string
+    {
+        return 'Usuário';
+    }
+
+    public function auditLabel(): string
+    {
+        return (string) ($this->name.' ('.$this->email.')');
+    }
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
@@ -44,9 +57,22 @@ class User extends Authenticatable
         ];
     }
 
+    /** Administrador ou superadministrador (acesso amplo, gerencia usuários e setores). */
     public function isAdmin(): bool
     {
-        return $this->role === Role::Admin;
+        return $this->role?->isAdminLevel() ?? false;
+    }
+
+    /** Superadministrador (TI): acesso total, inclusive celulares, auditoria e configurações de atendimento. */
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === Role::SuperAdmin;
+    }
+
+    /** Administradores e superadministradores ativos. */
+    public function scopeAdmins(Builder $query): Builder
+    {
+        return $query->where('active', true)->whereIn('role', Role::adminValues());
     }
 
     /** Equipe de suporte: administrador ou setor com "Atender chamados". */
@@ -75,7 +101,8 @@ class User extends Authenticatable
     public function permissions(): array
     {
         $granted = match (true) {
-            $this->isAdmin() => Permission::cases(),
+            $this->isSuperAdmin() => Permission::cases(),
+            $this->isAdmin() => array_values(array_filter(Permission::cases(), fn (Permission $p) => ! $p->isSuperAdminOnly())),
             $this->sector !== null => $this->sector->permissionList(),
             default => Permission::defaults(),
         };
@@ -100,9 +127,11 @@ class User extends Authenticatable
     public function scopeWithAnyPermission(Builder $query, array $permissions): Builder
     {
         $keys = array_map(fn (Permission $p) => $p->value, $permissions);
+        // Administrador entra se alguma das rotinas não for exclusiva do superadministrador.
+        $adminCounts = collect($permissions)->contains(fn (Permission $p) => ! $p->isSuperAdminOnly());
 
         return $query->where('active', true)->where(fn (Builder $q) => $q
-            ->where('role', Role::Admin->value)
+            ->whereIn('role', $adminCounts ? Role::adminValues() : [Role::SuperAdmin->value])
             ->orWhereHas('sector.permissions', fn (Builder $p) => $p->whereIn('permission', $keys)));
     }
 

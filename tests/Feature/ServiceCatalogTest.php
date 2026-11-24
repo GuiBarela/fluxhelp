@@ -211,7 +211,7 @@ class ServiceCatalogTest extends TestCase
         $this->actingAs($requester)->post(route('service-requests.store', $item), ['answers' => ['Algo']]);
         $ticket = Ticket::firstOrFail();
 
-        foreach ([$requester, User::factory()->create(), User::factory()->tecnico()->create(), User::factory()->admin()->create()] as $other) {
+        foreach ([$requester, User::factory()->create(), User::factory()->tecnico()->create(), User::factory()->superAdmin()->create()] as $other) {
             $this->actingAs($other)->post(route('approvals.decide', $ticket), ['decision' => 'aprovar'])->assertForbidden();
         }
 
@@ -220,7 +220,7 @@ class ServiceCatalogTest extends TestCase
 
     public function test_admins_approve_when_the_sector_has_no_manager(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
         $requester = User::factory()->create(); // sem setor, sem gestor
         $item = ServiceItem::factory()->withApproval()->create();
 
@@ -234,21 +234,63 @@ class ServiceCatalogTest extends TestCase
         $this->assertSame(TicketStatus::Aberto, $ticket->fresh()->status);
     }
 
-    public function test_manager_does_not_approve_their_own_request(): void
+    public function test_manager_request_is_approved_automatically(): void
     {
         $manager = User::factory()->create();
         $sector = Sector::factory()->withPermissions()->create(['manager_id' => $manager->id]);
         $manager->update(['sector_id' => $sector->id]);
+        $tech = User::factory()->tecnico()->create();
+        $category = Category::factory()->create(['assignment_mode' => 'fixo', 'default_assignee_id' => $tech->id]);
+        $item = ServiceItem::factory()->withApproval()->create(['category_id' => $category->id]);
+
+        $this->actingAs($manager)->post(route('service-requests.store', $item), ['answers' => ['Algo']])->assertRedirect();
+
+        $ticket = Ticket::firstOrFail();
+        $this->assertSame(TicketStatus::Aberto, $ticket->status);
+        $this->assertNull($ticket->approver_id);
+        $this->assertSame($manager->id, $ticket->approval_decided_by);
+        $this->assertNotNull($ticket->approval_decided_at);
+        $this->assertSame('Aprovada automaticamente (quem pediu é o aprovador).', $ticket->approval_comment);
+        $this->assertNotNull($ticket->due_at); // o prazo já começa a contar
+        $this->assertSame($tech->id, $ticket->assignee_id);
+        $this->assertTrue($ticket->events()->where('description', 'like', '%aprovada automaticamente%')->exists());
+
+        Notification::assertSentTo($tech, TicketNotification::class);
+        Notification::assertNotSentTo($manager, TicketNotification::class, fn ($n) => $n->kind === 'aprovacao');
+        $this->assertSame(0, Ticket::awaitingApprovalBy($manager)->count()); // nada pendente para ele
+    }
+
+    public function test_admin_request_is_approved_automatically(): void
+    {
+        $otherAdmin = User::factory()->superAdmin()->create();
+        $admin = User::factory()->superAdmin()->create(); // sem setor, sem gestor
         $item = ServiceItem::factory()->withApproval()->create();
 
-        $this->actingAs($manager)->post(route('service-requests.store', $item), ['answers' => ['Algo']]);
+        $this->actingAs($admin)->post(route('service-requests.store', $item), ['answers' => ['Algo']])->assertRedirect();
 
-        $this->assertNull(Ticket::firstOrFail()->approver_id); // cai para os administradores
+        $ticket = Ticket::firstOrFail();
+        $this->assertSame(TicketStatus::Aberto, $ticket->status);
+        $this->assertSame($admin->id, $ticket->approval_decided_by);
+        $this->assertSame('Aprovada automaticamente (quem pediu é administrador).', $ticket->approval_comment);
+        Notification::assertNotSentTo($otherAdmin, TicketNotification::class, fn ($n) => $n->kind === 'aprovacao');
+    }
+
+    public function test_regular_employee_still_waits_for_approval(): void
+    {
+        $requester = User::factory()->create(); // sem setor: cai para os administradores
+        User::factory()->superAdmin()->create();
+        $item = ServiceItem::factory()->withApproval()->create();
+
+        $this->actingAs($requester)->post(route('service-requests.store', $item), ['answers' => ['Algo']]);
+
+        $ticket = Ticket::firstOrFail();
+        $this->assertSame(TicketStatus::AguardandoAprovacao, $ticket->status);
+        $this->assertNull($ticket->approval_decided_by);
     }
 
     public function test_admin_manages_the_catalog_with_dynamic_fields(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
 
         $this->actingAs($admin)->post(route('admin.service-items.store'), [
             'name' => 'Acesso a pasta', 'priority' => 'media', 'approver_mode' => 'gestor', 'requires_approval' => '1', 'active' => '1',
@@ -273,7 +315,7 @@ class ServiceCatalogTest extends TestCase
 
     public function test_service_with_requests_cannot_be_deleted(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
         $used = ServiceItem::factory()->create();
         Ticket::factory()->create(['service_item_id' => $used->id]);
         $unused = ServiceItem::factory()->create();
@@ -294,7 +336,7 @@ class ServiceCatalogTest extends TestCase
 
     public function test_catalog_pages_render(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
         $requester = User::factory()->create();
         $item = $this->newHireService(['requires_approval' => true, 'approver_mode' => 'gestor', 'icon' => '🧑‍💼']);
 
@@ -313,7 +355,7 @@ class ServiceCatalogTest extends TestCase
 
     public function test_sector_manager_is_saved_on_the_sectors_screen(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
         $sector = Sector::factory()->create(['name' => 'Financeiro']);
         $manager = User::factory()->create();
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Permission;
+use App\Models\Concerns\Auditable;
 use Database\Factories\SectorFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,9 +14,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Setor da empresa. Agrupa pessoas e define o que elas podem acessar.
  */
-#[Fillable(['name', 'description', 'manager_id'])]
+#[Fillable(['name', 'description', 'manager_id', 'purchase_approver_id'])]
 class Sector extends Model
 {
+    use Auditable;
+
+    public function auditName(): string
+    {
+        return 'Setor';
+    }
+
+    public function auditLabel(): string
+    {
+        return (string) ($this->name);
+    }
+
     /** @use HasFactory<SectorFactory> */
     use HasFactory;
 
@@ -23,6 +36,24 @@ class Sector extends Model
     public function manager(): BelongsTo
     {
         return $this->belongsTo(User::class, 'manager_id');
+    }
+
+    /** Diretor: aprova as solicitações de compra feitas para o setor. */
+    public function purchaseApprover(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'purchase_approver_id');
+    }
+
+    /** Tipos de pedido que o setor atende (Pedidos aos setores). */
+    public function requestTypes(): HasMany
+    {
+        return $this->hasMany(RequestType::class);
+    }
+
+    /** Itens do estoque do setor (limpeza, cozinha...). */
+    public function supplyItems(): HasMany
+    {
+        return $this->hasMany(SupplyItem::class);
     }
 
     public function users(): HasMany

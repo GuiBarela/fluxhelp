@@ -1,4 +1,4 @@
-@php use App\Enums\TicketPriority; use App\Support\AttachmentRules; @endphp
+@php use App\Enums\TicketPriority; use App\Support\AttachmentRules; use App\Support\PriorityMatrix; @endphp
 
 <x-app-layout>
     <x-slot name="title">Abrir chamado</x-slot>
@@ -31,11 +31,34 @@
             <form method="POST" action="{{ route('tickets.store') }}" enctype="multipart/form-data" class="card space-y-5 rounded-lg p-6">
                 @csrf
 
-                <div>
+                <div x-data="{
+                        items: [], timer: null,
+                        search(text) {
+                            clearTimeout(this.timer);
+                            this.timer = setTimeout(async () => {
+                                if (text.trim().length < 4) { this.items = []; return; }
+                                try {
+                                    const r = await fetch(@js(route('knowledge.suggestions')) + '?q=' + encodeURIComponent(text), { headers: { Accept: 'application/json' } });
+                                    this.items = r.ok ? await r.json() : [];
+                                } catch (e) { this.items = []; }
+                            }, 400);
+                        }
+                     }" x-init="search($refs.title.value)">
                     <label for="title" class="form-label">Assunto *</label>
-                    <input id="title" name="title" type="text" value="{{ old('title') }}" maxlength="150" required autofocus
+                    <input id="title" x-ref="title" name="title" type="text" value="{{ old('title', request('assunto')) }}" maxlength="150" required autofocus
+                           @input="search($event.target.value)"
                            placeholder="Ex.: Impressora do financeiro não imprime" class="form-control">
                     <x-input-error :messages="$errors->get('title')" class="mt-1" />
+
+                    {{-- Base de conhecimento: talvez já exista a resposta --}}
+                    <div x-show="items.length" x-cloak class="mt-2 rounded-md border border-sky-200 bg-sky-50 p-3 text-sm">
+                        <p class="font-medium text-sky-900">💡 Talvez isto resolva (abre em outra aba):</p>
+                        <ul class="mt-1 space-y-0.5">
+                            <template x-for="item in items" :key="item.url">
+                                <li><a :href="item.url" target="_blank" class="text-sky-800 underline hover:text-sky-950" x-text="item.title"></a></li>
+                            </template>
+                        </ul>
+                    </div>
                 </div>
 
                 <div class="grid gap-5 sm:grid-cols-2">
@@ -50,17 +73,33 @@
                         <x-input-error :messages="$errors->get('category_id')" class="mt-1" />
                     </div>
 
+                </div>
+
+                {{-- Prioridade pela matriz impacto × urgência --}}
+                <div class="grid gap-5 sm:grid-cols-2" x-data="{
+                        impact: @js(old('impact', 'individual')), urgency: @js(old('urgency', 'media')),
+                        matrix: @js(PriorityMatrix::table()),
+                        labels: @js(collect(TicketPriority::cases())->mapWithKeys(fn ($p) => [$p->value => $p->label().' — resposta em até '.$p->firstResponseLabel().', solução em até '.$p->slaHours().'h úteis'])),
+                     }">
                     <div>
-                        <label for="priority" class="form-label">Prioridade *</label>
-                        <select id="priority" name="priority" required class="form-control">
-                            @foreach (TicketPriority::cases() as $p)
-                                <option value="{{ $p->value }}" @selected(old('priority', TicketPriority::Media->value) === $p->value)>
-                                    {{ $p->label() }} — atendimento em até {{ $p->slaHours() }}h
-                                </option>
+                        <label for="impact" class="form-label">Quem está sendo afetado? *</label>
+                        <select id="impact" name="impact" x-model="impact" class="form-control">
+                            @foreach (PriorityMatrix::IMPACTS as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
                             @endforeach
                         </select>
-                        <x-input-error :messages="$errors->get('priority')" class="mt-1" />
+                        <x-input-error :messages="$errors->get('impact')" class="mt-1" />
                     </div>
+                    <div>
+                        <label for="urgency" class="form-label">Quanto atrapalha? *</label>
+                        <select id="urgency" name="urgency" x-model="urgency" class="form-control">
+                            @foreach (PriorityMatrix::URGENCIES as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <x-input-error :messages="$errors->get('urgency')" class="mt-1" />
+                    </div>
+                    <p class="text-sm text-gray-600 sm:col-span-2">Prioridade: <b x-text="labels[matrix[impact][urgency]]"></b></p>
                 </div>
 
                 <div>

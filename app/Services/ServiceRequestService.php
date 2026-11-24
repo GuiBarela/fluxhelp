@@ -62,6 +62,7 @@ class ServiceRequestService
 
     /**
      * Envia a solicitação. Com aprovação, fica "Aguardando aprovação"; sem, vai direto para a TI.
+     * Se quem pede é o próprio aprovador (ou administrador), já nasce aprovada.
      *
      * @param  array<int, mixed>  $answers
      * @param  array<UploadedFile>|null  $files
@@ -89,7 +90,20 @@ class ServiceRequestService
         $firstShort = collect($item->fields ?? [])->keys()->first(fn ($i) => ($item->fields[$i]['type'] ?? 'text') === 'text' && filled($answers[$i] ?? null));
         $title = Str::limit($item->name.($firstShort !== null ? ': '.$answers[$firstShort] : ''), 150, '…');
 
-        $needsApproval = $item->requires_approval;
+        // Quem pede e também aprovaria (aprovador definido ou administrador) não espera por ninguém:
+        // a solicitação já nasce aprovada, com o registro no histórico.
+        $autoApproval = $item->autoApprovalReasonFor($requester);
+        $needsApproval = $item->requires_approval && $autoApproval === null;
+
+        $approval = match (true) {
+            $needsApproval => ['approver_id' => $item->approverFor($requester)?->id],
+            $autoApproval !== null => [
+                'approval_decided_by' => $requester->id,
+                'approval_decided_at' => now(),
+                'approval_comment' => "Aprovada automaticamente ({$autoApproval}).",
+            ],
+            default => [],
+        };
 
         return $this->opener->open(
             requester: $requester,
@@ -101,11 +115,14 @@ class ServiceRequestService
                 'service_item_id' => $item->id,
                 'form_data' => $form,
                 'status' => $needsApproval ? TicketStatus::AguardandoAprovacao : TicketStatus::Aberto,
-                'approver_id' => $needsApproval ? $item->approverFor($requester)?->id : null,
-            ],
+            ] + $approval,
             files: $files,
             watcherIds: $watcherIds,
-            event: $needsApproval ? "Solicitação “{$item->name}” enviada para aprovação" : "Solicitação “{$item->name}” aberta pelo catálogo",
+            event: match (true) {
+                $needsApproval => "Solicitação “{$item->name}” enviada para aprovação",
+                $autoApproval !== null => "Solicitação “{$item->name}” aberta pelo catálogo e aprovada automaticamente ({$autoApproval})",
+                default => "Solicitação “{$item->name}” aberta pelo catálogo",
+            },
         );
     }
 

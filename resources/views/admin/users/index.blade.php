@@ -66,6 +66,7 @@
                                             'badge',
                                             'bg-gray-100 text-gray-700' => $user->role === Role::Usuario,
                                             'bg-purple-100 text-purple-700' => $user->role === Role::Admin,
+                                            'bg-indigo-600 text-white' => $user->role === Role::SuperAdmin,
                                         ])>{{ $user->role->label() }}</span>
                                     </td>
                                     <td class="px-4 py-3">
@@ -77,7 +78,11 @@
                                     </td>
                                     <td class="px-4 py-3 text-right text-gray-700">{{ $user->requested_tickets_count }} / {{ $user->assigned_tickets_count }}</td>
                                     <td class="px-4 py-3 text-right">
-                                        <a href="{{ route('admin.users.edit', $user) }}" class="link">Editar</a>
+                                        @if ($user->isSuperAdmin() && ! Auth::user()->isSuperAdmin())
+                                            <span class="text-xs text-gray-400" title="Só um superadministrador altera esta conta">🔒</span>
+                                        @else
+                                            <a href="{{ route('admin.users.edit', $user) }}" class="link">Editar</a>
+                                        @endif
                                     </td>
                                 </tr>
                             @empty

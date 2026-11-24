@@ -40,6 +40,24 @@ enum TicketPriority: string
         };
     }
 
+    /** Prazo para a primeira resposta da TI (minutos úteis): o usuário saber que alguém viu. */
+    public function firstResponseMinutes(): int
+    {
+        return match ($this) {
+            self::Baixa => 8 * 60,
+            self::Media => 4 * 60,
+            self::Alta => 60,
+            self::Urgente => 30,
+        };
+    }
+
+    public function firstResponseLabel(): string
+    {
+        $minutes = $this->firstResponseMinutes();
+
+        return $minutes < 60 ? "{$minutes} min" : ($minutes / 60).'h';
+    }
+
     /** Peso usado para ordenar por prioridade. */
     public function weight(): int
     {

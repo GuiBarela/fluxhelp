@@ -31,9 +31,32 @@
                     </div>
 
                     <div>
+                        <label for="location" class="form-label">Local</label>
+                        <select id="location" name="location" class="form-control">
+                            <option value="">—</option>
+                            @foreach (\App\Models\Employee::locations() as $loc)
+                                <option value="{{ $loc }}" @selected(old('location', $employee->location ?? request('local')) === $loc)>{{ $loc }}</option>
+                            @endforeach
+                        </select>
+                        <x-input-error :messages="$errors->get('location')" class="mt-1" />
+                    </div>
+
+                    <div>
                         <label for="job_title" class="form-label">Cargo</label>
                         <input id="job_title" name="job_title" value="{{ old('job_title', $employee->job_title) }}" class="form-control">
                         <x-input-error :messages="$errors->get('job_title')" class="mt-1" />
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="manager_id" class="form-label">Gestor imediato</label>
+                        <select id="manager_id" name="manager_id" class="form-control">
+                            <option value="">Ninguém (topo do organograma)</option>
+                            @foreach ($managers as $m)
+                                <option value="{{ $m->id }}" @selected((string) old('manager_id', $employee->manager_id) === (string) $m->id)>{{ $m->name }}{{ $m->job_title ? " — {$m->job_title}" : '' }}</option>
+                            @endforeach
+                        </select>
+                        <p class="mt-1 text-xs text-gray-500">A quem esta pessoa responde. Monta o organograma.</p>
+                        <x-input-error :messages="$errors->get('manager_id')" class="mt-1" />
                     </div>
 
                     <div class="sm:col-span-2">

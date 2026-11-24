@@ -6,6 +6,9 @@ use App\Services\InboundEmail\ImapMailbox;
 use App\Services\InboundEmail\InboundEmailProcessor;
 use App\Services\InboundEmail\InboundMessage;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 use Webklex\PHPIMAP\Message;
 
@@ -18,6 +21,11 @@ class ReadTicketEmails extends Command
     protected $signature = 'chamados:ler-emails {--limit=50 : Máximo de e-mails por execução}';
 
     protected $description = 'Lê a caixa de e-mail de chamados e registra as respostas';
+
+    /** Falhas seguidas de conexão até virar erro (o comando roda a cada minuto). */
+    public const ALERT_AFTER = 5;
+
+    public const FAILURES_KEY = 'chamados:ler-emails:falhas-seguidas';
 
     public function handle(InboundEmailProcessor $processor): int
     {
@@ -43,11 +51,10 @@ class ReadTicketEmails extends Command
             $query = $folder->query()->leaveUnread()->setFetchOrder('asc')->limit((int) $this->option('limit'));
             $messages = ($cfg['processed_folder'] ? $query->all() : $query->whereUnseen())->get();
         } catch (Throwable $e) {
-            report($e);
-            $this->error('Não foi possível ler a caixa de e-mail: '.$e->getMessage());
-
-            return self::FAILURE;
+            return $this->connectionFailed($e);
         }
+
+        $this->connectionRecovered();
 
         $rows = [];
         foreach ($messages as $message) {
@@ -60,16 +67,19 @@ class ReadTicketEmails extends Command
 
             $rows[] = [(string) $message->getSubject(), $result['status'], $result['motivo']];
 
-            // Marca como lido para não processar de novo (inclusive os ignorados).
+            // Marca como lido para não processar de novo (inclusive os ignorados). Se a conexão cair aqui,
+            // o e-mail é lido de novo no próximo minuto e descartado pelo Message-ID (não duplica).
             if ($result['status'] !== 'erro') {
-                $message->setFlag('Seen');
+                rescue(fn () => $message->setFlag('Seen'), report: false);
                 if ($cfg['processed_folder']) {
                     rescue(fn () => $message->move($cfg['processed_folder']), report: true);
                 }
             }
         }
 
-        $client->disconnect();
+        // O provedor (Zoho) às vezes já fechou a conexão quando vamos encerrar: os e-mails já foram
+        // tratados, então isso não é erro (antes virava "Scheduled command failed" no log).
+        rescue(fn () => $client->disconnect(), report: false);
 
         if ($rows) {
             $this->table(['Assunto', 'Resultado', 'Detalhe'], $rows);
@@ -78,6 +88,39 @@ class ReadTicketEmails extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Falha passageira (o provedor não respondeu num minuto) vira só aviso: os e-mails continuam na
+     * caixa e são lidos na próxima execução. Depois de ALERT_AFTER falhas seguidas (≈ minutos), vira
+     * ERRO no log — o painel:saude avisa os administradores — e se repete a cada hora enquanto durar.
+     */
+    private function connectionFailed(Throwable $e): int
+    {
+        $failures = (int) Cache::get(self::FAILURES_KEY, 0) + 1;
+        Cache::forever(self::FAILURES_KEY, $failures);
+
+        $reason = $e->getPrevious()?->getMessage() ?: $e->getMessage();
+        $this->error("Não foi possível ler a caixa de e-mail ({$failures}ª falha seguida): {$e->getMessage()}");
+
+        if ($failures >= self::ALERT_AFTER && ($failures - self::ALERT_AFTER) % 60 === 0) {
+            Log::error("Caixa de chamados inacessível: {$failures} tentativas seguidas falharam (cerca de {$failures} minutos). As respostas por e-mail não estão entrando nos chamados.", ['motivo' => Str::limit($reason, 300)]);
+
+            return self::FAILURE;
+        }
+
+        Log::warning("Leitura da caixa de chamados falhou ({$failures}ª seguida); tenta de novo no próximo minuto.", ['motivo' => Str::limit($reason, 300)]);
+
+        return self::SUCCESS; // o agendador não registra como erro uma queda passageira
+    }
+
+    private function connectionRecovered(): void
+    {
+        $failures = (int) Cache::pull(self::FAILURES_KEY, 0);
+
+        if ($failures >= self::ALERT_AFTER) {
+            Log::info("Caixa de chamados voltou a responder depois de {$failures} tentativas com falha.");
+        }
     }
 
     private function toInbound(Message $message): InboundMessage

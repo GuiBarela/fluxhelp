@@ -47,6 +47,7 @@ class CategoryController extends Controller
             $rules["categories.$id.name"] = ['required', 'string', 'max:100', Rule::unique('categories', 'name')->ignore($id)];
             $rules["categories.$id.assignment_mode"] = ['required', Rule::in(array_keys(Category::ASSIGNMENT_MODES))];
             $rules["categories.$id.default_assignee_id"] = ["required_if:categories.$id.assignment_mode,fixo", 'nullable', Rule::in($staffIds)];
+            $rules["categories.$id.sla_hours"] = ['nullable', 'integer', 'min:1', 'max:720'];
         }
         $rules['categories.*.name'] = ['distinct:ignore_case'];
 
@@ -69,6 +70,7 @@ class CategoryController extends Controller
                     'active' => $request->boolean("categories.$id.active"),
                     'assignment_mode' => $row['assignment_mode'],
                     'default_assignee_id' => $row['assignment_mode'] === 'fixo' ? $row['default_assignee_id'] : null,
+                    'sla_hours' => filled($row['sla_hours'] ?? null) ? (int) $row['sla_hours'] : null,
                 ]);
 
                 if ($category->isDirty()) {

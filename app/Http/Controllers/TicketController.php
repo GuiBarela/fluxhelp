@@ -2,20 +2,27 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AssetStatus;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
+use App\Models\Asset;
 use App\Models\CannedReply;
 use App\Models\Category;
+use App\Models\Problem;
+use App\Models\SavedView;
 use App\Models\ServiceItem;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\TicketNotifier;
 use App\Services\TicketOpener;
+use App\Services\TicketUpdater;
 use App\Support\AttachmentRules;
+use App\Support\PriorityMatrix;
 use App\Support\Spreadsheet\SpreadsheetExport;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -41,10 +48,62 @@ class TicketController extends Controller
 
         return view('tickets.index', [
             'tickets' => $tickets,
+            'views' => $this->views($user),
             'filters' => ['status' => $status] + $filters,
             'categories' => Category::orderBy('name')->get(),
             'staff' => $user->isStaff() ? User::staff()->orderBy('name')->get() : collect(),
         ]);
+    }
+
+    /** Filtros que uma fila salva pode guardar. */
+    private const VIEW_KEYS = ['q', 'status', 'priority', 'category', 'assignee', 'sort'];
+
+    /**
+     * Filas no topo da lista: as prontas (para a equipe) + as salvas pela pessoa, cada uma com a contagem.
+     *
+     * @return Collection<int, array{id: ?int, name: string, filters: array, count: int}>
+     */
+    private function views(User $user): Collection
+    {
+        $builtIn = $user->isStaff() ? [
+            ['id' => null, 'name' => 'Meus em aberto', 'filters' => ['assignee' => 'meus']],
+            ['id' => null, 'name' => 'Sem responsável', 'filters' => ['assignee' => 'nenhum']],
+            ['id' => null, 'name' => 'Atrasados', 'filters' => ['status' => 'atrasados']],
+        ] : [];
+
+        return collect($builtIn)
+            ->concat(SavedView::where('user_id', $user->id)->orderBy('sort')->orderBy('id')->get()
+                ->map(fn (SavedView $v) => ['id' => $v->id, 'name' => $v->name, 'filters' => $v->filters]))
+            ->map(fn (array $v) => $v + ['count' => $this->listQuery($user, $v['filters'], $v['filters']['status'] ?? 'ativos')->count()]);
+    }
+
+    /** Salva os filtros atuais da lista como uma fila com nome. */
+    public function saveView(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60'],
+            'query' => ['nullable', 'string', 'max:1000'],
+        ], [], ['name' => 'nome da fila']);
+
+        $user = $request->user();
+        if (SavedView::where('user_id', $user->id)->count() >= 15) {
+            return back()->with('error', 'Você já tem 15 filas salvas. Apague alguma antes de criar outra.');
+        }
+
+        parse_str((string) ($data['query'] ?? ''), $query);
+        $filters = array_filter(array_intersect_key($query, array_flip(self::VIEW_KEYS)), fn ($v) => is_string($v) && $v !== '');
+
+        SavedView::create(['user_id' => $user->id, 'name' => trim($data['name']), 'filters' => $filters]);
+
+        return redirect()->route('tickets.index', $filters)->with('status', "Fila “{$data['name']}” salva.");
+    }
+
+    public function destroyView(Request $request, SavedView $view): RedirectResponse
+    {
+        abort_unless($view->user_id === $request->user()->id, 403);
+        $view->delete();
+
+        return redirect()->route('tickets.index')->with('status', "Fila “{$view->name}” removida.");
     }
 
     /** Baixa a listagem (com os mesmos filtros da tela) como planilha. */
@@ -99,6 +158,8 @@ class TicketController extends Controller
             ->visibleTo($user)
             ->when($status === 'ativos', fn ($q) => $user->isStaff() ? $q->active() : $q->whereIn('status', TicketStatus::pending()))
             ->when($status === 'atrasados', fn ($q) => $q->overdue())
+            ->when($status === 'em_risco', fn ($q) => $q->atRisk(SlaBoardController::RISK_MINUTES))
+            ->when($status === 'sem_resposta', fn ($q) => $q->awaitingFirstResponse())
             ->when(TicketStatus::tryFrom($status), fn ($q, $s) => $q->where('status', $s))
             ->when($filters['priority'] ?? null, fn ($q, $p) => $q->where('priority', $p))
             ->when($filters['category'] ?? null, fn ($q, $c) => $q->where('category_id', $c))
@@ -142,7 +203,10 @@ class TicketController extends Controller
             'title' => ['required', 'string', 'max:150'],
             'description' => ['required', 'string', 'max:10000'],
             'category_id' => ['required', Rule::exists('categories', 'id')->where('active', true)],
-            'priority' => ['required', Rule::enum(TicketPriority::class)],
+            // Prioridade vem da matriz impacto × urgência (tela) ou direto (integrações antigas).
+            'impact' => ['required_without:priority', 'nullable', Rule::in(array_keys(PriorityMatrix::IMPACTS))],
+            'urgency' => ['required_without:priority', 'nullable', Rule::in(array_keys(PriorityMatrix::URGENCIES))],
+            'priority' => ['required_without_all:impact,urgency', 'nullable', Rule::enum(TicketPriority::class)],
             'watchers' => ['nullable', 'array', 'max:10'],
             'watchers.*' => [Rule::exists('users', 'id')->where('active', true)],
         ] + AttachmentRules::rules(), [], ['watchers' => 'acompanhantes', 'watchers.*' => 'acompanhante']);
@@ -153,7 +217,11 @@ class TicketController extends Controller
                 'title' => $data['title'],
                 'description' => $data['description'],
                 'category_id' => $data['category_id'],
-                'priority' => $data['priority'],
+                'priority' => filled($data['impact'] ?? null) && filled($data['urgency'] ?? null)
+                    ? PriorityMatrix::priority($data['impact'], $data['urgency'])
+                    : $data['priority'],
+                'impact' => $data['impact'] ?? null,
+                'urgency' => $data['urgency'] ?? null,
             ],
             files: $request->file('attachments'),
             watcherIds: array_map('intval', $data['watchers'] ?? []),
@@ -169,8 +237,12 @@ class TicketController extends Controller
 
         $user = $request->user();
 
+        // Abriu o chamado: os avisos dele no sininho contam como lidos.
+        $user->unreadNotifications()->where('data->ticket_id', $ticket->id)->update(['read_at' => now()]);
+
         $ticket->load([
-            'requester', 'assignee', 'category', 'watchers', 'timeEntries.user', 'approver', 'approvalDecidedBy',
+            'requester.employee', 'assignee', 'category', 'watchers', 'timeEntries.user', 'approver', 'approvalDecidedBy',
+            'asset', 'mergedInto', 'mergedTickets', 'problem',
             'attachments' => fn ($q) => $q->whereNull('ticket_reply_id'),
         ]);
 
@@ -195,6 +267,15 @@ class TicketController extends Controller
             'cannedReplies' => $user->isStaff() ? CannedReply::orderBy('title')->get(['id', 'title', 'body']) : collect(),
             // Pessoas que podem ser incluídas como acompanhantes
             'people' => $user->can('manageWatchers', $ticket) ? User::where('active', true)->orderBy('name')->get(['id', 'name']) : collect(),
+            // Equipamentos para vincular: os do solicitante aparecem primeiro.
+            'assets' => $user->isStaff()
+                ? Asset::query()->where(fn ($q) => $q->where('status', '!=', AssetStatus::Baixado)->orWhereKey($ticket->asset_id ?? 0))
+                    ->with('employee:id,name')->orderBy('tag')->get(['id', 'tag', 'name', 'employee_id'])
+                : collect(),
+            'requesterEmployeeId' => $ticket->requester->employee?->id,
+            'problems' => $user->isStaff()
+                ? Problem::query()->where(fn ($q) => $q->open()->orWhereKey($ticket->problem_id ?? 0))->orderByDesc('id')->get(['id', 'title', 'status'])
+                : collect(),
         ]);
     }
 
@@ -208,54 +289,24 @@ class TicketController extends Controller
             'priority' => ['required', Rule::enum(TicketPriority::class)],
             'category_id' => ['nullable', 'exists:categories,id'],
             'assignee_id' => ['nullable', Rule::in(User::staff()->pluck('id')->all())],
+            'asset_id' => ['nullable', 'exists:assets,id'],
+            'problem_id' => ['nullable', 'exists:problems,id'],
         ]);
 
-        $user = $request->user();
-        $status = TicketStatus::from($data['status']);
-        $priority = TicketPriority::from($data['priority']);
-
-        $statusChanged = $status !== $ticket->status;
-        $assigneeChanged = (int) ($data['assignee_id'] ?? 0) !== (int) $ticket->assignee_id;
-        $previousAssigneeId = $ticket->assignee_id;
-
-        DB::transaction(function () use ($ticket, $data, $user, $status, $priority, $statusChanged, $assigneeChanged) {
-            if ($statusChanged) {
-                $ticket->logEvent($user, "Status alterado de “{$ticket->status->label()}” para “{$status->label()}”");
-                $ticket->transitionTo($status);
+        $changes = [
+            'status' => TicketStatus::from($data['status']),
+            'priority' => TicketPriority::from($data['priority']),
+            'category_id' => isset($data['category_id']) ? (int) $data['category_id'] : null,
+            'assignee_id' => isset($data['assignee_id']) ? (int) $data['assignee_id'] : null,
+        ];
+        // Campos opcionais: só mudam quando vêm no formulário.
+        foreach (['asset_id', 'problem_id'] as $field) {
+            if ($request->has($field)) {
+                $changes[$field] = isset($data[$field]) ? (int) $data[$field] : null;
             }
-
-            if ($priority !== $ticket->priority) {
-                $ticket->logEvent($user, "Prioridade alterada de {$ticket->priority->label()} para {$priority->label()}");
-                $ticket->priority = $priority;
-                // Recalcula o prazo (horário de expediente) com o SLA da nova prioridade.
-                $ticket->recalculateDueDate();
-            }
-
-            $categoryId = $data['category_id'] ?? null;
-            if ((int) $categoryId !== (int) $ticket->category_id) {
-                $ticket->category_id = $categoryId;
-                $ticket->logEvent($user, 'Categoria alterada para '.(Category::find($categoryId)?->name ?? '—'));
-            }
-
-            if ($assigneeChanged) {
-                $assigneeId = $data['assignee_id'] ?? null;
-                $ticket->assignee_id = $assigneeId;
-                $ticket->logEvent($user, $assigneeId
-                    ? 'Responsável definido: '.User::find($assigneeId)->name
-                    : 'Responsável removido');
-            }
-
-            $ticket->save();
-        });
-
-        $ticket->refresh();
-
-        if ($statusChanged) {
-            $this->notifier->statusChanged($ticket, $user);
         }
-        if ($assigneeChanged) {
-            $this->notifier->assigned($ticket, $user, $previousAssigneeId);
-        }
+
+        app(TicketUpdater::class)->apply($ticket, $request->user(), $changes);
 
         return back()->with('status', 'Chamado atualizado.');
     }

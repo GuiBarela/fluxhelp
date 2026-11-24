@@ -69,7 +69,7 @@ class TicketAutomationTest extends TestCase
 
     public function test_categories_screen_saves_rules_for_all_at_once(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
         $tech = User::factory()->tecnico()->create();
         [$a, $b] = Category::factory()->count(2)->create();
 
@@ -108,7 +108,7 @@ class TicketAutomationTest extends TestCase
     public function test_breached_deadline_is_escalated_to_admins(): void
     {
         $tech = User::factory()->tecnico()->create();
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
         $ticket = Ticket::factory()->create(['assignee_id' => $tech->id, 'priority' => 'urgente']);
 
         $this->travelTo(Carbon::parse('2026-11-18 15:00'));

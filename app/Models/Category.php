@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,9 +10,21 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'active', 'assignment_mode', 'default_assignee_id'])]
+#[Fillable(['name', 'active', 'assignment_mode', 'default_assignee_id', 'sla_hours'])]
 class Category extends Model
 {
+    use Auditable;
+
+    public function auditName(): string
+    {
+        return 'Categoria';
+    }
+
+    public function auditLabel(): string
+    {
+        return (string) ($this->name);
+    }
+
     use HasFactory;
 
     /** Regras de atribuição automática (ver App\Services\TicketAutoAssigner). */
@@ -28,7 +41,7 @@ class Category extends Model
 
     protected function casts(): array
     {
-        return ['active' => 'boolean'];
+        return ['active' => 'boolean', 'sla_hours' => 'integer'];
     }
 
     public function tickets(): HasMany

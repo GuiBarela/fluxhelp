@@ -53,6 +53,11 @@ class TicketReplyService
             }
 
             if ($user->isStaff()) {
+                // Primeira resposta pública da TI: conta para o prazo de primeira resposta.
+                if (! $internal && $ticket->first_response_at === null && $user->id !== $ticket->requester_id) {
+                    $ticket->first_response_at = now();
+                }
+
                 // Primeira resposta pública de um técnico: assume o chamado automaticamente.
                 if (! $internal && ! $ticket->assignee_id) {
                     $ticket->assignee_id = $user->id;

@@ -3,10 +3,16 @@
 namespace App\Providers;
 
 use App\Enums\Permission;
+use App\Models\AuditLog;
 use App\Models\User;
 use App\Support\MailSettings;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -42,6 +48,18 @@ class AppServiceProvider extends ServiceProvider
 
         // Envio e respostas por e-mail configurados em Gestão → E-mail; remetente com o nome da marca.
         MailSettings::apply();
+
+        $this->registerAuthAudit();
+    }
+
+    /** Auditoria de acesso: entradas, saídas, tentativas com erro e senhas redefinidas. */
+    private function registerAuthAudit(): void
+    {
+        Event::listen(Login::class, fn (Login $e) => AuditLog::record('login', 'Usuário', $e->user->getAuthIdentifier(), $e->user->email, actor: $e->user));
+        Event::listen(Logout::class, fn (Logout $e) => $e->user && AuditLog::record('logout', 'Usuário', $e->user->getAuthIdentifier(), $e->user->email, actor: $e->user));
+        Event::listen(PasswordReset::class, fn (PasswordReset $e) => AuditLog::record('senha_redefinida', 'Usuário', $e->user->getAuthIdentifier(), $e->user->email, actor: $e->user));
+        // Tentativa com erro: guarda só o e-mail digitado (nunca a senha).
+        Event::listen(Failed::class, fn (Failed $e) => AuditLog::record('login_falhou', 'Usuário', $e->user?->getAuthIdentifier(), mb_substr((string) ($e->credentials['email'] ?? ''), 0, 150)));
     }
 
     /**

@@ -81,9 +81,10 @@ class AssetController extends Controller
 
     public function show(Asset $asset): View
     {
-        $asset->load(['employee', 'events.user']);
+        $asset->load(['employee', 'events.user', 'tickets.requester']);
+        $recentTickets = $asset->tickets->where('created_at', '>=', now()->subYear())->count();
 
-        return view('inventory.assets.show', compact('asset'));
+        return view('inventory.assets.show', compact('asset', 'recentTickets'));
     }
 
     public function edit(Asset $asset): View

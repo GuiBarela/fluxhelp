@@ -36,7 +36,7 @@
                     <div>
                         <label for="role" class="form-label">Perfil *</label>
                         <select id="role" name="role" x-model="role" class="form-control">
-                            @foreach (Role::cases() as $r)
+                            @foreach ($roles as $r)
                                 <option value="{{ $r->value }}">{{ $r->label() }}</option>
                             @endforeach
                         </select>
@@ -56,9 +56,12 @@
                         {{-- O que a pessoa vai poder acessar --}}
                         <div class="mt-2 rounded-md bg-gray-50 px-3 py-2 text-xs text-gray-600">
                             <template x-if="role === 'admin'">
-                                <p><b>Administrador:</b> acesso a tudo, inclusive usuários e setores.</p>
+                                <p><b>{{ Role::Admin->label() }}:</b> {{ Role::Admin->description() }}</p>
                             </template>
-                            <template x-if="role !== 'admin'">
+                            <template x-if="role === 'superadmin'">
+                                <p><b>{{ Role::SuperAdmin->label() }}:</b> {{ Role::SuperAdmin->description() }}</p>
+                            </template>
+                            <template x-if="role === 'usuario'">
                                 <p>
                                     <b>Vai acessar:</b> <span x-text="(access[sector] ?? access['']).join(' · ') || 'nada (setor sem rotinas liberadas)'"></span>.
                                     <a href="{{ route('admin.sectors.index') }}" class="link font-normal">Alterar em Setores</a>

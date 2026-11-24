@@ -41,6 +41,12 @@ class UserFactory extends Factory
         return $this->state(fn () => ['role' => Role::Admin]);
     }
 
+    /** Superadministrador (TI): acesso total, inclusive cofre, auditoria e configurações. */
+    public function superAdmin(): static
+    {
+        return $this->state(fn () => ['role' => Role::SuperAdmin]);
+    }
+
     /** Pessoa do setor de TI (mesmo acesso do antigo perfil "Técnico"). */
     public function tecnico(): static
     {

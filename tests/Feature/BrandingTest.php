@@ -137,4 +137,13 @@ class BrandingTest extends TestCase
     {
         return $overrides + ['produto' => 'Fluxhelp', 'empresa' => '', 'cor' => '#4f46e5'];
     }
+
+    public function test_brand_and_email_settings_are_in_the_menu_for_admins_only(): void
+    {
+        $this->actingAs(User::factory()->admin()->create())->get('/painel')
+            ->assertSee(route('admin.branding.index'))->assertSee(route('admin.email-settings.index'));
+
+        $this->actingAs(User::factory()->create())->get('/painel')
+            ->assertDontSee(route('admin.branding.index'))->assertDontSee(route('admin.email-settings.index'));
+    }
 }

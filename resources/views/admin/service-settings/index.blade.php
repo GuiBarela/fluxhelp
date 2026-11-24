@@ -89,10 +89,73 @@
                     </div>
                 </section>
 
+                {{-- Chamados por e-mail --}}
+                <section class="card space-y-4 rounded-lg p-6">
+                    <div>
+                        <h3 class="font-semibold text-gray-800">Chamados por e-mail</h3>
+                        <p class="mt-1 text-sm text-gray-500">
+                            @if ($inboundAddress)
+                                E-mails enviados para <b>{{ $inboundAddress }}</b> que não forem resposta a um chamado viram um chamado novo,
+                                aberto em nome de quem mandou. Só vale para quem tem conta ativa no painel; e-mails de fora são ignorados.
+                            @else
+                                A leitura da caixa de chamados está desligada no servidor (HELPDESK_INBOUND_ENABLED). Esta opção só vale quando ela estiver ligada.
+                            @endif
+                        </p>
+                    </div>
+                    <label class="flex items-center gap-2 text-sm text-gray-700">
+                        <input type="hidden" name="inbound_criar_chamados" value="0">
+                        <input type="checkbox" name="inbound_criar_chamados" value="1" @checked(old('inbound_criar_chamados', $settings['inbound.criar_chamados'])) class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        Abrir chamado com e-mails novos (e com respostas a chamados já encerrados)
+                    </label>
+                    <div class="sm:w-1/2">
+                        <label for="inbound_categoria" class="form-label">Categoria dos chamados abertos por e-mail</label>
+                        <select id="inbound_categoria" name="inbound_categoria" class="form-control">
+                            <option value="">Sem categoria (a TI classifica)</option>
+                            @foreach ($categories as $c)
+                                <option value="{{ $c->id }}" @selected((string) old('inbound_categoria', $settings['inbound.categoria']) === (string) $c->id)>{{ $c->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </section>
+
+                {{-- Avisos no Microsoft Teams --}}
+                <section class="card space-y-4 rounded-lg p-6">
+                    <div>
+                        <h3 class="font-semibold text-gray-800">Avisos no Microsoft Teams</h3>
+                        <p class="mt-1 text-sm text-gray-500">
+                            Mensagem num canal do Teams para o que pede ação rápida. No Teams: no canal, <b>⋯ → Fluxos de trabalho →
+                            “Postar em um canal quando uma solicitação de webhook for recebida”</b>, e cole aqui o endereço gerado.
+                        </p>
+                    </div>
+                    <div>
+                        <label for="teams_webhook" class="form-label">Endereço do webhook</label>
+                        <input id="teams_webhook" name="teams_webhook" type="url" value="{{ old('teams_webhook', $settings['teams.webhook']) }}" maxlength="2000"
+                               placeholder="https://…" class="form-control font-mono text-xs">
+                        <p class="mt-1 text-xs text-gray-500">Vazio = sem avisos no Teams.</p>
+                        <x-input-error :messages="$errors->get('teams_webhook')" class="mt-1" />
+                    </div>
+                    <fieldset class="space-y-2">
+                        <legend class="form-label">Avisar quando houver</legend>
+                        @foreach (\App\Services\TeamsNotifier::EVENTS as $key => $label)
+                            @php($field = str_replace('.', '_', $key))
+                            <label class="flex items-center gap-2 text-sm text-gray-700">
+                                <input type="hidden" name="{{ $field }}" value="0">
+                                <input type="checkbox" name="{{ $field }}" value="1" @checked(old($field, $settings[$key])) class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                {{ $label }}
+                            </label>
+                        @endforeach
+                    </fieldset>
+                    @if ($settings['teams.webhook'])
+                        <button type="submit" form="teams-test" class="btn-secondary">Enviar mensagem de teste</button>
+                    @endif
+                </section>
+
                 <div class="flex justify-end">
                     <button type="submit" class="btn-primary">Salvar configurações</button>
                 </div>
             </form>
+
+            <form id="teams-test" method="POST" action="{{ route('admin.service-settings.teams-test') }}">@csrf</form>
 
             {{-- Feriados --}}
             <section class="card rounded-lg p-6">

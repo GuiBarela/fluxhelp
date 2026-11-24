@@ -33,6 +33,7 @@
                             'active' => $category->active,
                             'assignment_mode' => $category->assignment_mode,
                             'default_assignee_id' => $category->default_assignee_id,
+                            'sla_hours' => $category->sla_hours,
                         ]))
                         <div class="grid items-start gap-3 px-5 py-4 md:grid-cols-12" x-data="{ mode: @js($row['assignment_mode'] ?? 'manual') }">
                             <div class="md:col-span-4">
@@ -69,6 +70,13 @@
                                            class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                                     Ativa
                                 </label>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 text-sm text-gray-600 md:col-span-12">
+                                <label for="sla-{{ $category->id }}">Prazo próprio para resolver:</label>
+                                <input id="sla-{{ $category->id }}" name="categories[{{ $category->id }}][sla_hours]" type="number" min="1" max="720"
+                                       value="{{ $row['sla_hours'] ?? '' }}" placeholder="—" class="form-control w-20 py-1">
+                                <span>horas úteis <span class="text-xs text-gray-400">(vazio = pelo prazo da prioridade)</span></span>
+                                <x-input-error :messages="$errors->get('categories.'.$category->id.'.sla_hours')" />
                             </div>
                         </div>
                     @empty

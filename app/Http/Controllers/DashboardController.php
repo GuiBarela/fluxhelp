@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Enums\Permission;
 use App\Enums\TicketStatus;
+use App\Models\ActionItem;
+use App\Models\Announcement;
+use App\Models\Policy;
 use App\Models\Ticket;
 use App\Support\TicketTrends;
 use Illuminate\Http\Request;
@@ -47,6 +50,13 @@ class DashboardController extends Controller
         // Gestão: tendência dos últimos 6 meses (detalhes no Relatório de atendimento).
         $trends = Gate::allows(Permission::Reports->value) ? TicketTrends::monthly(6) : null;
 
-        return view('dashboard', compact('cards', 'lists', 'trends'));
+        // Comunicados que pedem confirmação e as tarefas de reunião da pessoa.
+        $announcements = Announcement::unreadBy($user)->latest('published_at')->limit(3)->get(['id', 'title', 'body', 'published_at']);
+        $myTasks = ActionItem::pending()->where('responsible_id', $user->id)->with('meeting:id,title')
+            ->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END')->orderBy('due_date')->limit(5)->get();
+
+        $pendingPolicies = Policy::pendingFor($user)->with('currentVersion:id,policy_id,number')->orderBy('title')->limit(3)->get(['id', 'title', 'summary']);
+
+        return view('dashboard', compact('cards', 'lists', 'trends', 'announcements', 'myTasks', 'pendingPolicies'));
     }
 }

@@ -9,6 +9,12 @@ return [
     'registration' => (bool) env('HELPDESK_REGISTRATION', false),
 
     /*
+    | Locais (unidades) da empresa: dividem a tela de funcionários e a lista de ramais.
+    | Para incluir um local novo, acrescente aqui e rode "php artisan optimize".
+    */
+    'locations' => ['Contagem', 'Ribeirão das Neves', 'Campinas'],
+
+    /*
     | Respostas por e-mail
     | -------------------------------------------------------------------
     | Os e-mails do sistema saem com "Responder para" = esta caixa. Quando o
@@ -40,5 +46,24 @@ return [
     'credit' => [
         'name' => env('HELPDESK_CREDIT_NAME', 'Fluxhelp'),
         'url' => env('HELPDESK_CREDIT_URL', 'https://fluxhelp.com.br'),
+    ],
+
+    /*
+    | Verificação de saúde (php artisan painel:saude)
+    | -------------------------------------------------------------------
+    | Roda todo dia às 8h e também logo após o backup noturno (tarefa do
+    | Windows, independente do agendador). Se algo estiver errado, manda
+    | e-mail na hora (sem fila) para os administradores.
+    */
+    'health' => [
+        // Pasta dos backups (painel_db_*.sql.zip). Vazio = não confere backup.
+        'backup_path' => env('HELPDESK_BACKUP_PATH'),
+        'backup_max_hours' => (int) env('HELPDESK_BACKUP_MAX_HOURS', 26),
+        // Arquivo que o agendador atualiza a cada minuto.
+        'heartbeat_file' => storage_path('framework/agendador-ativo'),
+        'heartbeat_max_minutes' => 10,
+        'queue_max_minutes' => 15,
+        'min_free_disk_percent' => 10,
+        'log_path' => storage_path('logs'),
     ],
 ];

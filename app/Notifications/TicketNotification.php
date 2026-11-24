@@ -8,6 +8,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Symfony\Component\Mime\Email;
 
@@ -37,13 +38,35 @@ class TicketNotification extends Notification implements ShouldQueue
         public ?string $messageAuthor = null,
         public ?string $outro = null,
         public bool $allowEmailReply = true,
+        public bool $askRating = false,      // estrelas de avaliação no e-mail (só para quem abriu o chamado)
     ) {
         $this->afterCommit();
     }
 
+    /** Links das notas 1 a 5 (assinados, valem 15 dias). @return array<int, string> */
+    public static function ratingUrls(Ticket $ticket): array
+    {
+        return collect(range(1, 5))->mapWithKeys(fn (int $n) => [
+            $n => URL::temporarySignedRoute('ratings.show', now()->addDays(15), ['ticket' => $ticket->id, 'nota' => $n]),
+        ])->all();
+    }
+
+    /** E-mail + aviso no painel (o sininho). */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database'];
+    }
+
+    /** O que aparece na lista de notificações do painel. */
+    public function toArray(object $notifiable): array
+    {
+        return [
+            'title' => $this->title,
+            'text' => $this->intro ? Str::limit($this->intro, 160) : null,
+            'kind' => $this->kind,
+            'ticket_id' => $this->ticket->id,
+            'url' => route('tickets.show', $this->ticket),
+        ];
     }
 
     public static function emailRepliesEnabled(): bool
@@ -76,6 +99,9 @@ class TicketNotification extends Notification implements ShouldQueue
                 'url' => route('tickets.show', $ticket),
                 'acceptsReplies' => $acceptsReplies,
                 'marker' => self::REPLY_MARKER,
+                // Avaliação de um clique: só para o solicitante (acompanhantes não avaliam) e se ainda não avaliou.
+                'rateUrls' => $this->askRating && $notifiable->getKey() === $ticket->requester_id && $ticket->rating === null
+                    ? self::ratingUrls($ticket) : [],
             ]);
 
         if ($acceptsReplies) {

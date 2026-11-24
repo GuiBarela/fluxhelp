@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\User;
+use App\Support\Delegation;
 
 class TicketPolicy
 {
@@ -18,7 +19,7 @@ class TicketPolicy
     {
         return $user->isStaff()
             || $ticket->requester_id === $user->id
-            || $ticket->approver_id === $user->id
+            || Delegation::canActAs($user, $ticket->approver_id)
             || $ticket->watchers()->whereKey($user->id)->exists();
     }
 

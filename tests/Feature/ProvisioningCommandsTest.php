@@ -22,7 +22,7 @@ class ProvisioningCommandsTest extends TestCase
 
         $this->assertSame(0, $exitCode);
         $user = User::where('email', 'paula@empresa.test')->firstOrFail();
-        $this->assertSame(Role::Admin, $user->role);
+        $this->assertSame(Role::SuperAdmin, $user->role);
         $this->assertTrue($user->active);
 
         $this->assertMatchesRegularExpression('#/reset-password/(\w+)\?email=paula%40empresa.test#', $output);
@@ -46,7 +46,7 @@ class ProvisioningCommandsTest extends TestCase
             ->assertSuccessful();
 
         $user->refresh();
-        $this->assertSame(Role::Admin, $user->role);
+        $this->assertSame(Role::SuperAdmin, $user->role);
         $this->assertTrue($user->active);
         $this->assertSame('João Lima', $user->name);
         $this->assertTrue(Hash::check('senha-antiga-1', $user->password));

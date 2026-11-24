@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use App\Enums\Role;
 use App\Enums\TicketPriority;
+use App\Models\Concerns\Auditable;
 use Database\Factories\ServiceItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,6 +23,18 @@ use Illuminate\Support\Collection;
 ])]
 class ServiceItem extends Model
 {
+    use Auditable;
+
+    public function auditName(): string
+    {
+        return 'Catálogo de serviços';
+    }
+
+    public function auditLabel(): string
+    {
+        return (string) ($this->name);
+    }
+
     /** @use HasFactory<ServiceItemFactory> */
     use HasFactory;
 
@@ -86,10 +98,7 @@ class ServiceItem extends Model
      */
     public function approverFor(User $requester): ?User
     {
-        $approver = match ($this->approver_mode) {
-            'usuario' => $this->approver,
-            default => $requester->sector?->manager,
-        };
+        $approver = $this->designatedApprover($requester);
 
         // Ninguém aprova o próprio pedido; contas inativas também não.
         if ($approver === null || ! $approver->active || $approver->is($requester)) {
@@ -99,9 +108,36 @@ class ServiceItem extends Model
         return $approver;
     }
 
+    /**
+     * Motivo para a solicitação já nascer aprovada, ou null se precisa esperar alguém:
+     * quem pede é o próprio aprovador definido, ou é administrador (que seria o aprovador
+     * de reserva). Mandar para outra pessoa conferir só atrasaria o pedido.
+     */
+    public function autoApprovalReasonFor(User $requester): ?string
+    {
+        if (! $this->requires_approval) {
+            return null;
+        }
+
+        if ($this->designatedApprover($requester)?->is($requester)) {
+            return 'quem pediu é o aprovador';
+        }
+
+        return $requester->isAdmin() ? 'quem pediu é administrador' : null;
+    }
+
+    /** Aprovador pela regra do serviço, sem os filtros de approverFor(). */
+    private function designatedApprover(User $requester): ?User
+    {
+        return match ($this->approver_mode) {
+            'usuario' => $this->approver,
+            default => $requester->sector?->manager,
+        };
+    }
+
     /** Administradores: aprovam quando não há aprovador definido. */
     public static function fallbackApprovers(): Collection
     {
-        return User::where('role', Role::Admin->value)->where('active', true)->get();
+        return User::admins()->get();
     }
 }

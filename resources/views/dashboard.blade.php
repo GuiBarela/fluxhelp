@@ -14,6 +14,57 @@
     <div class="py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
 
+            {{-- Comunicados que pedem "Li e estou ciente" --}}
+            @foreach ($announcements as $a)
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border-l-4 border-indigo-500 bg-indigo-50 px-4 py-3">
+                    <div class="min-w-0">
+                        <div class="text-xs font-semibold uppercase tracking-wide text-indigo-700">📢 Comunicado · {{ $a->published_at->format('d/m') }}</div>
+                        <a href="{{ route('announcements.show', $a) }}" class="font-medium text-gray-900 hover:underline">{{ $a->title }}</a>
+                        <p class="truncate text-sm text-gray-600">{{ Str::limit(preg_replace('/\s+/', ' ', $a->body), 160) }}</p>
+                    </div>
+                    <div class="flex shrink-0 gap-2">
+                        <a href="{{ route('announcements.show', $a) }}" class="btn-secondary">Ler</a>
+                        <form method="POST" action="{{ route('announcements.ack', $a) }}">
+                            @csrf
+                            <button class="btn-primary">Li e estou ciente</button>
+                        </form>
+                    </div>
+                </div>
+            @endforeach
+
+            {{-- Políticas e documentos que pedem "Li e concordo" --}}
+            @foreach ($pendingPolicies as $p)
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border-l-4 border-sky-500 bg-sky-50 px-4 py-3">
+                    <div class="min-w-0">
+                        <div class="text-xs font-semibold uppercase tracking-wide text-sky-700">📄 Documento para aceitar{{ ($p->currentVersion?->number ?? 1) > 1 ? ' · nova versão' : '' }}</div>
+                        <a href="{{ route('policies.show', $p) }}" class="font-medium text-gray-900 hover:underline">{{ $p->title }}</a>
+                        @if ($p->summary)<p class="truncate text-sm text-gray-600">{{ $p->summary }}</p>@endif
+                    </div>
+                    <a href="{{ route('policies.show', $p) }}" class="btn-primary shrink-0">Ler e aceitar</a>
+                </div>
+            @endforeach
+
+            {{-- Tarefas de reunião --}}
+            @if ($myTasks->isNotEmpty())
+                <section class="card overflow-hidden rounded-lg">
+                    <div class="flex items-center justify-between border-b border-gray-100 px-5 py-3">
+                        <h3 class="font-semibold text-gray-800">Minhas tarefas</h3>
+                        <a href="{{ route('meetings.index', ['aba' => 'tarefas']) }}" class="link text-sm">Ver todas</a>
+                    </div>
+                    <ul class="divide-y divide-gray-50">
+                        @foreach ($myTasks as $t)
+                            <li class="flex flex-wrap items-center justify-between gap-2 px-5 py-2 text-sm">
+                                <span>
+                                    <span class="text-gray-900">{{ $t->title }}</span>
+                                    @if ($t->meeting)<span class="text-xs text-gray-500"> · {{ $t->meeting->title }}</span>@endif
+                                </span>
+                                <span @class(['text-xs', 'font-medium text-red-600' => $t->isOverdue(), 'text-gray-500' => ! $t->isOverdue()])>{{ $t->dueLabel() ?? 'sem prazo' }}</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+
             {{-- Indicadores --}}
             <div class="grid grid-cols-2 gap-4 md:grid-cols-3 {{ count($cards) > 3 ? 'lg:grid-cols-5' : '' }}">
                 @foreach ($cards as $card)

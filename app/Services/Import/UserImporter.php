@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\Sector;
 use App\Models\User;
 use App\Notifications\WelcomeNotification;
+use App\Support\EmailAddress;
 use App\Support\Spreadsheet\SpreadsheetReader;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -50,7 +51,7 @@ class UserImporter
         $sectors = Sector::all()->keyBy(fn (Sector $s) => SpreadsheetReader::normalize($s->name));
 
         foreach ($rows as ['line' => $line, 'data' => $d]) {
-            $email = Str::lower($d['email'] ?? '');
+            $email = EmailAddress::normalize($d['email'] ?? '');
             $current = $existing[$email] ?? null;
             $role = $this->parseRole($d['perfil'] ?? '');
             $active = $this->parseBool($d['ativo'] ?? '');
@@ -89,8 +90,11 @@ class UserImporter
             }
             $seen[$email] = $line;
 
-            if ($updateExisting && $current && $current->is($admin) && (($role && $role !== Role::Admin) || $active === false)) {
-                $result->error($line, 'Esta linha tiraria o seu próprio acesso de administrador. Remova-a da planilha.');
+            if ($updateExisting && $current && $current->is($admin) && (($role && $role !== $current->role) || $active === false)) {
+                $result->error($line, 'Esta linha mudaria o seu próprio perfil ou desativaria a sua conta. Remova-a da planilha.');
+            }
+            if ($updateExisting && $current && $current->isSuperAdmin() && ! $admin->isSuperAdmin()) {
+                $result->error($line, "{$email} é superadministrador: só outro superadministrador altera essa conta. Remova a linha da planilha.");
             }
 
             if ($current && ! $updateExisting) {

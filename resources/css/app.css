@@ -32,7 +32,7 @@
     /* Campos de formulário (o plugin @tailwindcss/forms fixa fundo branco) */
     .dark [type='text'], .dark [type='email'], .dark [type='url'], .dark [type='password'],
     .dark [type='number'], .dark [type='date'], .dark [type='datetime-local'], .dark [type='time'],
-    .dark [type='search'], .dark [type='tel'], .dark input:not([type]), .dark select, .dark textarea {
+    .dark [type='month'], .dark [type='week'], .dark [type='search'], .dark [type='tel'], .dark input:not([type]), .dark select, .dark textarea {
         background-color: rgb(var(--c-gray-50));
         color: rgb(var(--c-gray-900));
         border-color: rgb(var(--c-gray-300));
@@ -46,6 +46,14 @@
     .dark ::placeholder {
         color: rgb(var(--c-gray-400));
     }
+}
+
+/* Impressão (lista de ramais, organograma...): só o conteúdo da página, em fundo branco */
+@media print {
+    aside[aria-label='Menu principal'], body > div > div.sticky, footer, .no-print { display: none !important; }
+    body, .bg-gray-100 { background: #fff !important; }
+    header.shadow, .card { box-shadow: none !important; }
+    .print-break-avoid { break-inside: avoid; }
 }
 
 @layer utilities {

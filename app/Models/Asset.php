@@ -41,6 +41,18 @@ class Asset extends Model
         return $this->hasMany(AssetEvent::class)->latest();
     }
 
+    /** Chamados abertos sobre este equipamento. */
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class)->latest();
+    }
+
+    /** "NB-0012 Notebook Dell" — usado nas listas de seleção e no histórico. */
+    public function label(): string
+    {
+        return "{$this->tag} {$this->name}";
+    }
+
     public function logEvent(?User $user, string $description): AssetEvent
     {
         return $this->events()->create(['user_id' => $user?->id, 'description' => $description]);

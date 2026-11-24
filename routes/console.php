@@ -2,12 +2,14 @@
 
 use App\Enums\Role;
 use App\Enums\SubscriptionStatus;
+use App\Models\AuditLog;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\Brand;
 use App\Support\Health;
 use App\Support\Subscription;
 use Illuminate\Foundation\Inspiring;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schedule;
@@ -21,7 +23,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Cria (ou promove) o primeiro administrador — use em produção no lugar do seeder.
+// Cria (ou promove) o primeiro superadministrador — use em produção no lugar do seeder.
 // Sem opções, pergunta nome, e-mail e senha. Com --link (usado por scripts/novo-cliente.sh),
 // não pede senha: mostra um link para a própria pessoa criar a senha (vale o prazo de
 // auth.passwords.users.expire). Quem já existe só é promovido e mantém a senha.
@@ -46,9 +48,9 @@ Artisan::command('helpdesk:admin {--nome= : Nome do administrador} {--email= : E
         $user->password = password('Senha (mín. 8 caracteres)', required: true, validate: fn ($v) => strlen($v) < 8 ? 'Mínimo de 8 caracteres.' : null);
     }
 
-    $user->forceFill(['name' => $name, 'email' => $email, 'role' => Role::Admin, 'active' => true])->save();
+    $user->forceFill(['name' => $name, 'email' => $email, 'role' => Role::SuperAdmin, 'active' => true])->save();
 
-    $this->info("Administrador {$user->email} pronto.");
+    $this->info("Superadministrador {$user->email} pronto.");
 
     if ($this->option('link')) {
         $url = route('password.reset', ['token' => Password::broker()->createToken($user), 'email' => $user->email]);
@@ -58,7 +60,22 @@ Artisan::command('helpdesk:admin {--nome= : Nome do administrador} {--email= : E
     }
 
     return 0;
-})->purpose('Cria ou promove um usuário administrador');
+})->purpose('Cria ou promove um usuário superadministrador');
+
+// Muda só o perfil de uma conta (não mexe em senha): usuario, admin ou superadmin.
+Artisan::command('usuarios:perfil {email} {perfil}', function (string $email, string $perfil) {
+    $role = Role::tryFrom($perfil);
+    $user = User::where('email', $email)->first();
+    if (! $role || ! $user) {
+        $this->error(! $role ? 'Perfil inválido. Use: usuario, admin ou superadmin.' : "Nenhuma conta com o e-mail {$email}.");
+
+        return 1;
+    }
+    $user->update(['role' => $role]);
+    $this->info("{$user->name}: agora é {$role->label()}.");
+
+    return 0;
+})->purpose('Muda o perfil de uma conta (usuario, admin, superadmin)');
 
 // Define a marca da instalação pela linha de comando (a mesma da tela Gestão → Marca).
 Artisan::command('helpdesk:marca {--produto= : Nome do sistema} {--empresa= : Nome da empresa cliente} {--cor= : Cor principal (#rrggbb)} {--credito= : Link "Feito com Fluxhelp": sim ou nao}', function () {
@@ -182,6 +199,23 @@ Schedule::command('chamados:ler-emails')
 // Todo dia às 8h: avisa a TI de domínios, certificados e garantias perto de vencer.
 Schedule::command('inventario:alertas-vencimento')->dailyAt('08:00');
 
+// Todo dia às 8h05: vencimentos da empresa (aluguel, seguro, alvará...) para o responsável e a gestão.
+Schedule::command('empresa:alertas-vencimento')->dailyAt('08:05');
+
+// Compras paradas: dias úteis às 8h15 lembra cada diretor do que espera a decisão dele há 2+ dias;
+// segunda às 8h20, resumo para Compras (paradas/entregas atrasadas) e para quem precisa ajustar.
+Schedule::command('compras:lembretes')->weekdays()->at('08:15');
+Schedule::command('compras:lembretes --semanal')->mondays()->at('08:20');
+
+// Segunda às 8h: resumo da semana para cada gestor (pendências do setor) e para a diretoria (empresa).
+Schedule::command('gestao:resumo-semanal')->mondays()->at('08:00');
+
+// Todo dia às 8h20: seguro, licenciamento e revisões da frota perto de vencer.
+Schedule::command('frota:alertas')->dailyAt('08:20');
+
+// Reuniões: lembra o responsável das tarefas que vencem amanhã, hoje e (toda segunda) das atrasadas.
+Schedule::command('reunioes:lembretes')->weekdays()->at('08:25');
+
 // Avisos de prazo, escalonamento de atrasos e fechamento automático de resolvidos.
 Schedule::command('chamados:automacoes')->everyFiveMinutes()->withoutOverlapping(10)
     ->when(fn () => Subscription::allowsChanges());
@@ -189,6 +223,32 @@ Schedule::command('chamados:automacoes')->everyFiveMinutes()->withoutOverlapping
 // Chamados recorrentes (ex.: conferir backup toda segunda às 8h).
 Schedule::command('chamados:recorrentes')->everyFiveMinutes()->withoutOverlapping(10)
     ->when(fn () => Subscription::allowsChanges());
+
+// Monitoramento: testa servidores e serviços a cada minuto (abre incidente e aviso quando algo cai).
+Schedule::command('monitor:verificar')->everyMinute()->withoutOverlapping(5);
+
+// Revisão de acessos: no 1º dia de cada trimestre, cada gestor confirma quem do setor ainda deve ter acesso.
+Schedule::command('acessos:revisao')->quarterlyOn(1, '08:00');
+
+// Limpeza diária: auditoria com mais de 1 ano e notificações do sininho já lidas há mais de 90 dias.
+Schedule::command('model:prune', ['--model' => [AuditLog::class]])->dailyAt('03:00');
+Schedule::call(fn () => DatabaseNotification::whereNotNull('read_at')->where('read_at', '<', now()->subDays(90))->delete())
+    ->dailyAt('03:10')->name('limpar-notificacoes-lidas');
+
+// Todo dia 1º às 8h: relatório do mês anterior por e-mail para quem tem "Relatório de atendimento".
+Schedule::command('relatorio:mensal')->monthlyOn(1, '08:00');
+
+// Todo dia 1º às 8h10: relatório da diretoria do mês anterior (PDF anexo) para quem tem "Painel da diretoria".
+Schedule::command('diretoria:relatorio-mensal')->monthlyOn(1, '08:10');
+
+// "Estou vivo" do agendador: o painel:saude avisa se este arquivo parar de ser atualizado.
+Schedule::call(fn () => touch(config('helpdesk.health.heartbeat_file')))
+    ->everyMinute()
+    ->name('agendador-ativo');
+
+// Todo dia às 8h: confere agendador, fila, backup, log e disco; avisa os administradores se algo parou.
+// (Também roda logo após o backup noturno, pela tarefa do Windows, para pegar o agendador parado.)
+Schedule::command('painel:saude')->dailyAt('08:00');
 
 // Batimento do agendador, conferido pela rota /saude (monitor de disponibilidade).
 Schedule::call(fn () => Health::recordHeartbeat())->everyMinute()->name('saude:batimento');

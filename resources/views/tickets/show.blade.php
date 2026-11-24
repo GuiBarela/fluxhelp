@@ -32,6 +32,10 @@
                     </form>
                 @endif
 
+                @if ($isStaff && in_array($ticket->status, [TicketStatus::Resolvido, TicketStatus::Fechado], true) && ! $ticket->merged_into_id)
+                    <a href="{{ route('knowledge.create', ['chamado' => $ticket->id]) }}" class="btn-secondary" title="Transformar a solução em artigo da base de conhecimento">📘 Virar artigo</a>
+                @endif
+
                 @if ($ticket->requester_id === $me->id && $ticket->status === TicketStatus::Resolvido)
                     <a href="#confirmar" class="btn bg-green-600 text-white hover:bg-green-700">✓ Confirmar solução e fechar</a>
                 @endif
@@ -44,6 +48,25 @@
 
             {{-- Coluna principal --}}
             <div class="space-y-6 lg:col-span-2">
+                {{-- Mesclado em outro chamado (duplicado) --}}
+                @if ($ticket->mergedInto)
+                    <div class="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">
+                        🔗 Este chamado foi unido ao
+                        <a href="{{ route('tickets.show', $ticket->mergedInto) }}" class="font-semibold underline">{{ $ticket->mergedInto->number }} {{ $ticket->mergedInto->title }}</a>,
+                        que trata do mesmo assunto. As atualizações continuam por lá.
+                    </div>
+                @endif
+
+                @if ($ticket->mergedTickets->isNotEmpty() && $isStaff)
+                    <div class="rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-700">
+                        🔗 Duplicados unidos a este chamado:
+                        @foreach ($ticket->mergedTickets as $dup)
+                            <a href="{{ route('tickets.show', $dup) }}" class="link">{{ $dup->number }}</a>@if (! $loop->last), @endif
+                        @endforeach
+                        <span class="text-gray-500">— quem abriu cada um agora acompanha este chamado.</span>
+                    </div>
+                @endif
+
                 {{-- Aprovação (solicitações do catálogo) --}}
                 @if ($ticket->isAwaitingApproval())
                     <div class="rounded-lg border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-900">
@@ -258,8 +281,51 @@
                         <div class="flex justify-between gap-4"><dt class="text-gray-500">Solicitante</dt><dd class="text-right text-gray-900">{{ $ticket->requester->name }}@if($ticket->requester->department)<br><span class="text-xs text-gray-500">{{ $ticket->requester->department }}</span>@endif</dd></div>
                         <div class="flex justify-between gap-4"><dt class="text-gray-500">Categoria</dt><dd class="text-gray-900">{{ $ticket->category?->name ?? '—' }}</dd></div>
                         <div class="flex justify-between gap-4"><dt class="text-gray-500">Responsável</dt><dd class="text-gray-900">{{ $ticket->assignee?->name ?? 'Ninguém ainda' }}</dd></div>
+                        @if ($ticket->asset)
+                            <div class="flex justify-between gap-4">
+                                <dt class="text-gray-500">Equipamento</dt>
+                                <dd class="text-right text-gray-900">
+                                    @can('inventario')
+                                        <a href="{{ route('assets.show', $ticket->asset) }}" class="link">{{ $ticket->asset->label() }}</a>
+                                    @else
+                                        {{ $ticket->asset->label() }}
+                                    @endcan
+                                </dd>
+                            </div>
+                        @endif
+                        @if ($ticket->problem && $isStaff)
+                            <div class="flex justify-between gap-4">
+                                <dt class="text-gray-500">Problema</dt>
+                                <dd class="text-right"><a href="{{ route('problems.show', $ticket->problem) }}" class="link">{{ $ticket->problem->number }}</a>
+                                    <span class="badge {{ $ticket->problem->badgeClasses() }}">{{ $ticket->problem->statusLabel() }}</span></dd>
+                            </div>
+                        @endif
                         <div class="flex justify-between gap-4"><dt class="text-gray-500">Aberto em</dt><dd class="text-gray-900">{{ $ticket->created_at->format('d/m/Y H:i') }}</dd></div>
+                        @if ($ticket->first_response_due_at)
+                            <div class="flex justify-between gap-4">
+                                <dt class="text-gray-500">1ª resposta</dt>
+                                <dd class="text-right text-sm">
+                                    @if ($ticket->first_response_at)
+                                        <span @class(['text-green-700' => $ticket->metFirstResponse(), 'text-red-600' => ! $ticket->metFirstResponse()])>
+                                            {{ $ticket->metFirstResponse() ? '✓' : '✕' }} {{ $ticket->first_response_at->format('d/m H:i') }}
+                                        </span>
+                                    @elseif ($ticket->isFirstResponseOverdue())
+                                        <span class="font-semibold text-red-600">Vencida ({{ $ticket->first_response_due_at->format('d/m H:i') }})</span>
+                                    @elseif ($ticket->status->isActive())
+                                        <span class="text-gray-600">até {{ $ticket->first_response_due_at->format('d/m H:i') }}</span>
+                                    @else
+                                        —
+                                    @endif
+                                </dd>
+                            </div>
+                        @endif
                         <div class="flex justify-between gap-4"><dt class="text-gray-500">Prazo (SLA)</dt><dd class="text-right"><x-due-date :ticket="$ticket" /></dd></div>
+                        @if ($ticket->impact && $isStaff)
+                            <div class="flex justify-between gap-4">
+                                <dt class="text-gray-500">Impacto / urgência</dt>
+                                <dd class="text-right text-gray-900">{{ \App\Support\PriorityMatrix::IMPACTS[$ticket->impact] ?? $ticket->impact }}<br><span class="text-xs text-gray-500">{{ \App\Support\PriorityMatrix::URGENCIES[$ticket->urgency] ?? $ticket->urgency }}</span></dd>
+                            </div>
+                        @endif
                         @if ($ticket->resolved_at)
                             <div class="flex justify-between gap-4"><dt class="text-gray-500">Resolvido em</dt><dd class="text-gray-900">{{ $ticket->resolved_at->format('d/m/Y H:i') }}</dd></div>
                         @endif
@@ -325,8 +391,52 @@
                             <x-input-error :messages="$errors->get('assignee_id')" class="mt-1" />
                         </div>
 
+                        <div>
+                            <label for="m_asset" class="form-label">Equipamento</label>
+                            <select id="m_asset" name="asset_id" class="form-control">
+                                <option value="">—</option>
+                                {{-- Equipamentos de quem abriu o chamado primeiro --}}
+                                @foreach ($assets->groupBy(fn ($a) => $requesterEmployeeId && $a->employee_id === $requesterEmployeeId ? 'Com '.Str::before($ticket->requester->name, ' ') : 'Outros equipamentos')->sortKeysUsing(fn ($a, $b) => ($a === 'Outros equipamentos') <=> ($b === 'Outros equipamentos')) as $group => $items)
+                                    @continue($items->isEmpty())
+                                    <optgroup label="{{ $group }}">
+                                        @foreach ($items as $a)
+                                            <option value="{{ $a->id }}" @selected($ticket->asset_id === $a->id)>{{ $a->label() }}{{ $group === 'Outros equipamentos' && $a->employee ? ' · '.$a->employee->name : '' }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                            <p class="mt-1 text-xs text-gray-500">Liga o chamado ao ativo do inventário (histórico de defeitos).</p>
+                            <x-input-error :messages="$errors->get('asset_id')" class="mt-1" />
+                        </div>
+
+                        <div>
+                            <label for="m_problem" class="form-label">Problema (causa raiz)</label>
+                            <select id="m_problem" name="problem_id" class="form-control">
+                                <option value="">—</option>
+                                @foreach ($problems as $p)
+                                    <option value="{{ $p->id }}" @selected($ticket->problem_id === $p->id)>{{ $p->number }} {{ Str::limit($p->title, 40) }}</option>
+                                @endforeach
+                            </select>
+                            <a href="{{ route('problems.create', ['chamado' => $ticket->id]) }}" class="mt-1 inline-block text-xs text-gray-500 hover:text-gray-700">+ Registrar novo problema a partir deste chamado</a>
+                        </div>
+
                         <button type="submit" class="btn-primary w-full">Salvar alterações</button>
                     </form>
+
+                    {{-- Mesclar duplicado --}}
+                    @unless ($ticket->status->isFinal())
+                        <form method="POST" action="{{ route('tickets.merge', $ticket) }}" class="card space-y-3 rounded-lg p-5"
+                              onsubmit="return confirm('Unir este chamado ao informado? Este será fechado e quem abriu passa a acompanhar o outro.')">
+                            @csrf
+                            <h3 class="font-semibold text-gray-800">Mesclar duplicado</h3>
+                            <p class="text-xs text-gray-500">Mesmo assunto de outro chamado? Este é fechado, o texto vai como nota interna para o outro e quem abriu passa a acompanhá-lo.</p>
+                            <div class="flex gap-2">
+                                <input name="target" value="{{ old('target') }}" required placeholder="Nº do chamado (ex.: 42)" aria-label="Número do chamado de destino" class="form-control min-w-0 flex-1">
+                                <button class="btn-secondary px-3">Mesclar</button>
+                            </div>
+                            <x-input-error :messages="$errors->get('target')" />
+                        </form>
+                    @endunless
                 @endcan
 
                 {{-- Acompanhantes (CC) --}}

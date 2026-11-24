@@ -43,10 +43,11 @@ class SectorController extends Controller
         $this->guardDeletions($input, $existing);
 
         $counts = ['criado' => 0, 'atualizado' => 0, 'excluído' => 0];
+        $super = $request->user()->isSuperAdmin();
 
         // Função comum (não "fn"): precisa alterar $counts por referência
-        Subscription::guardTechnicians(function () use ($input, $existing, &$counts) {
-            DB::transaction(function () use ($input, $existing, &$counts) {
+        Subscription::guardTechnicians(function () use ($input, $existing, $super, &$counts) {
+            DB::transaction(function () use ($input, $existing, $super, &$counts) {
                 foreach ($input as $key => $row) {
                     $sector = $this->existing($key, $existing);
 
@@ -60,17 +61,25 @@ class SectorController extends Controller
                     }
 
                     $permissions = array_map(fn ($p) => Permission::from($p), $row['permissions'] ?? []);
+                    // Celulares e configurações da TI: só o superadministrador libera ou tira (o administrador mantém como estava).
+                    if (! $super) {
+                        $permissions = array_values(array_filter($permissions, fn (Permission $p) => ! $p->isSuperAdminOnly()));
+                        if ($sector) {
+                            array_push($permissions, ...array_filter($sector->permissionList(), fn (Permission $p) => $p->isSuperAdminOnly()));
+                        }
+                    }
                     $sector ??= new Sector;
-                    $before = $sector->exists ? [$sector->name, $sector->description, $sector->manager_id, $sector->permissions()->pluck('permission')->sort()->values()->all()] : null;
+                    $before = $sector->exists ? [$sector->name, $sector->description, $sector->manager_id, $sector->purchase_approver_id, $sector->permissions()->pluck('permission')->sort()->values()->all()] : null;
 
                     $sector->fill([
                         'name' => trim($row['name']),
                         'description' => filled($row['description'] ?? null) ? trim($row['description']) : null,
                         'manager_id' => filled($row['manager_id'] ?? null) ? (int) $row['manager_id'] : null,
+                        'purchase_approver_id' => filled($row['purchase_approver_id'] ?? null) ? (int) $row['purchase_approver_id'] : null,
                     ])->save();
                     $sector->syncPermissions($permissions);
 
-                    $after = [$sector->name, $sector->description, $sector->manager_id, $sector->permissions()->pluck('permission')->sort()->values()->all()];
+                    $after = [$sector->name, $sector->description, $sector->manager_id, $sector->purchase_approver_id, $sector->permissions()->pluck('permission')->sort()->values()->all()];
 
                     if ($before === null) {
                         $counts['criado']++;
@@ -103,6 +112,7 @@ class SectorController extends Controller
             $rules["sectors.$key.name"] = ['required', 'string', 'max:100', Rule::unique('sectors', 'name')->ignore($this->existing($key, $existing))];
             $rules["sectors.$key.description"] = ['nullable', 'string', 'max:255'];
             $rules["sectors.$key.manager_id"] = ['nullable', Rule::exists('users', 'id')->where('active', true)];
+            $rules["sectors.$key.purchase_approver_id"] = ['nullable', Rule::exists('users', 'id')->where('active', true)];
             $rules["sectors.$key.permissions"] = ['nullable', 'array'];
             $rules["sectors.$key.permissions.*"] = [Rule::enum(Permission::class)];
             $attributes += ["sectors.$key.name" => 'nome do setor', "sectors.$key.description" => 'descrição'];

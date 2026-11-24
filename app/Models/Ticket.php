@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
 use App\Support\BusinessCalendar;
+use App\Support\Delegation;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,10 +18,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
 #[Fillable([
-    'title', 'description', 'status', 'priority', 'category_id',
+    'title', 'description', 'status', 'priority', 'category_id', 'asset_id', 'merged_into_id', 'problem_id',
     'requester_id', 'assignee_id', 'due_at', 'resolved_at', 'closed_at',
     'sla_started_at', 'sla_paused_at', 'sla_paused_minutes', 'sla_warned_at', 'sla_breached_at',
-    'rating', 'rating_comment', 'rated_at',
+    'rating', 'rating_comment', 'rated_at', 'first_response_due_at', 'first_response_at', 'impact', 'urgency', 'source_message_id',
     'service_item_id', 'recurring_ticket_id', 'form_data', 'approver_id', 'approval_decided_by', 'approval_decided_at', 'approval_comment',
 ])]
 class Ticket extends Model
@@ -38,6 +39,8 @@ class Ticket extends Model
             'status' => TicketStatus::class,
             'priority' => TicketPriority::class,
             'due_at' => 'datetime',
+            'first_response_due_at' => 'datetime',
+            'first_response_at' => 'datetime',
             'sla_started_at' => 'datetime',
             'sla_paused_at' => 'datetime',
             'sla_paused_minutes' => 'integer',
@@ -60,8 +63,40 @@ class Ticket extends Model
                 return; // o prazo só começa depois da aprovação
             }
             $ticket->sla_started_at ??= now();
-            $ticket->due_at ??= BusinessCalendar::current()->addMinutes($ticket->sla_started_at, $ticket->priority->slaHours() * 60);
+            $calendar = BusinessCalendar::current();
+            $ticket->due_at ??= $calendar->addMinutes($ticket->sla_started_at, $ticket->slaHours() * 60);
+            $ticket->first_response_due_at ??= $calendar->addMinutes($ticket->sla_started_at, $ticket->priority->firstResponseMinutes());
         });
+    }
+
+    /** Horas úteis para resolver: o prazo próprio da categoria (se houver) ou o da prioridade. */
+    public function slaHours(): int
+    {
+        $categoryHours = $this->category_id ? $this->category?->sla_hours : null;
+
+        return $categoryHours ?: $this->priority->slaHours();
+    }
+
+    /** Primeira resposta da TI: null = ainda não houve; true/false = dentro/fora do prazo. */
+    public function metFirstResponse(): ?bool
+    {
+        if ($this->first_response_at === null) {
+            return null;
+        }
+
+        return $this->first_response_due_at === null || $this->first_response_at->lte($this->first_response_due_at);
+    }
+
+    /** Ainda sem resposta da TI e com o prazo de primeira resposta vencido. */
+    public function isFirstResponseOverdue(): bool
+    {
+        return $this->first_response_at === null && $this->status->isActive() && (bool) $this->first_response_due_at?->isPast();
+    }
+
+    /** Ativos sem primeira resposta e com esse prazo vencido. */
+    public function scopeAwaitingFirstResponse(Builder $query): Builder
+    {
+        return $query->active()->whereNull('first_response_at')->where('first_response_due_at', '<', now());
     }
 
     // ---- Relacionamentos -------------------------------------------------
@@ -101,6 +136,30 @@ class Ticket extends Model
         return $this->belongsTo(ServiceItem::class);
     }
 
+    /** Equipamento (ativo do inventário) com defeito. */
+    public function asset(): BelongsTo
+    {
+        return $this->belongsTo(Asset::class);
+    }
+
+    /** Chamado em que este foi mesclado (duplicado). */
+    public function mergedInto(): BelongsTo
+    {
+        return $this->belongsTo(Ticket::class, 'merged_into_id');
+    }
+
+    /** Duplicados que foram mesclados neste chamado. */
+    public function mergedTickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class, 'merged_into_id');
+    }
+
+    /** Problema (causa raiz) do qual este chamado faz parte. */
+    public function problem(): BelongsTo
+    {
+        return $this->belongsTo(Problem::class);
+    }
+
     /** Recorrência que gerou este chamado (se veio de uma). */
     public function recurringTicket(): BelongsTo
     {
@@ -128,7 +187,7 @@ class Ticket extends Model
     {
         return $this->isAwaitingApproval()
             && $user->id !== $this->requester_id
-            && ($this->approver_id ? $this->approver_id === $user->id : $user->isAdmin());
+            && ($this->approver_id ? Delegation::canActAs($user, $this->approver_id) : $user->isAdmin());
     }
 
     /** Solicitações esperando a decisão desta pessoa. */
@@ -137,8 +196,8 @@ class Ticket extends Model
         return $query->where('status', TicketStatus::AguardandoAprovacao)
             ->where('requester_id', '!=', $user->id)
             ->where(fn (Builder $q) => $user->isAdmin()
-                ? $q->where('approver_id', $user->id)->orWhereNull('approver_id')
-                : $q->where('approver_id', $user->id));
+                ? $q->whereIn('approver_id', Delegation::actingFor($user))->orWhereNull('approver_id')
+                : $q->whereIn('approver_id', Delegation::actingFor($user)));
     }
 
     /** Acompanhantes (CC): recebem as atualizações e podem responder. */
@@ -206,6 +265,20 @@ class Ticket extends Model
         return $this->due_at === null || $this->resolved_at->lte($this->due_at);
     }
 
+    /** Ativo, com prazo correndo e vencendo nos próximos $minutes minutos. */
+    public function scopeAtRisk(Builder $query, int $minutes): Builder
+    {
+        return $query->active()->whereNull('sla_paused_at')->whereBetween('due_at', [now(), now()->addMinutes($minutes)]);
+    }
+
+    /** Acha um chamado pelo número digitado ("#00042", "42"...). */
+    public static function findByNumber(?string $number): ?self
+    {
+        $id = (int) ltrim(trim((string) $number), '#0');
+
+        return $id > 0 ? static::find($id) : null;
+    }
+
     public function isOverdue(): bool
     {
         return $this->status->isActive() && ! $this->isSlaPaused() && (bool) $this->due_at?->isPast();
@@ -233,8 +306,13 @@ class Ticket extends Model
     public function recalculateDueDate(?BusinessCalendar $calendar = null): void
     {
         $start = $this->sla_started_at ?? $this->created_at ?? now();
-        $this->due_at = ($calendar ?? BusinessCalendar::current())
-            ->addMinutes($start, $this->priority->slaHours() * 60 + (int) $this->sla_paused_minutes);
+        $calendar ??= BusinessCalendar::current();
+        $this->due_at = $calendar->addMinutes($start, $this->slaHours() * 60 + (int) $this->sla_paused_minutes);
+
+        // Enquanto ninguém respondeu, o prazo de primeira resposta acompanha a prioridade atual.
+        if ($this->first_response_at === null) {
+            $this->first_response_due_at = $calendar->addMinutes($start, $this->priority->firstResponseMinutes());
+        }
 
         if ($this->due_at->isFuture()) {
             $this->sla_warned_at = null;

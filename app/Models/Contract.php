@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Auditable;
 use Database\Factories\ContractFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,18 @@ use Illuminate\Support\Carbon;
 #[Fillable(['name', 'supplier', 'kind', 'starts_at', 'ends_at', 'monthly_value', 'auto_renew', 'notice_days', 'contact', 'notes'])]
 class Contract extends Model
 {
+    use Auditable;
+
+    public function auditName(): string
+    {
+        return 'Contrato';
+    }
+
+    public function auditLabel(): string
+    {
+        return (string) ($this->name);
+    }
+
     /** @use HasFactory<ContractFactory> */
     use HasFactory;
 

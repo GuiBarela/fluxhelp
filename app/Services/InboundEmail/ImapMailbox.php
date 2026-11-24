@@ -15,7 +15,7 @@ class ImapMailbox
      */
     public static function connect(array $config): Client
     {
-        $client = (new ClientManager)->make([
+        $client = app(ClientManager::class)->make([
             'host' => $config['host'],
             'port' => $config['port'],
             'encryption' => $config['encryption'] ?: false,
@@ -25,7 +25,8 @@ class ImapMailbox
             'protocol' => 'imap',
             'authentication' => ($config['authentication'] ?? null) ?: null,
         ]);
-        $client->connect();
+        // Quedas rápidas da conexão com o provedor acontecem: tenta mais uma vez antes de desistir.
+        retry(2, fn () => $client->connect(), 5000);
 
         return $client;
     }

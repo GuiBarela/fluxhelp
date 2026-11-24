@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\TicketStatus;
+use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\TicketReply;
 use App\Models\User;
@@ -113,6 +114,8 @@ class InboundEmailTest extends TestCase
 
     public function test_strangers_auto_replies_and_closed_tickets_are_ignored(): void
     {
+        // Com "abrir chamado com e-mails novos" desligado (ligado, ver EmailTicketsAndLgpdTest).
+        Setting::put('inbound.criar_chamados', false);
         $user = User::factory()->create();
         $stranger = User::factory()->create();
         $ticket = Ticket::factory()->create(['requester_id' => $user->id]);

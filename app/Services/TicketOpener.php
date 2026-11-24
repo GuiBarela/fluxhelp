@@ -18,6 +18,7 @@ class TicketOpener
     public function __construct(
         private TicketNotifier $notifier,
         private TicketAutoAssigner $assigner,
+        private TeamsNotifier $teams,
     ) {}
 
     /**
@@ -61,6 +62,7 @@ class TicketOpener
         $assignee = $this->assigner->assign($ticket);
 
         $this->notifier->created($ticket, $confirmToRequester);
+        $this->teams->urgentTicket($ticket);
 
         if ($assignee) {
             $this->notifier->autoAssigned($ticket);

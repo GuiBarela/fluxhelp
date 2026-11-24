@@ -8,6 +8,7 @@ use App\Models\Ticket;
 use App\Models\TicketReply;
 use App\Models\User;
 use App\Notifications\TicketNotification;
+use App\Support\Delegation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
@@ -199,7 +200,8 @@ class TicketNotifier
             intro: 'A equipe de TI marcou seu chamado como resolvido.',
             message: $message,
             messageAuthor: $author,
-            outro: 'Se estiver tudo certo, confirme a solução no painel. Se o problema continuar, é só responder este e-mail que o chamado volta para a equipe.',
+            outro: 'Se estiver tudo certo, clique numa das notas acima (ou confirme no painel). Se o problema continuar, é só responder este e-mail que o chamado volta para a equipe.',
+            askRating: true,
         );
     }
 
@@ -209,7 +211,8 @@ class TicketNotifier
         $ticket->loadMissing(['requester', 'approver', 'serviceItem']);
         $requester = $ticket->requester;
 
-        $this->send($ticket->approver ? collect([$ticket->approver]) : ServiceItem::fallbackApprovers()->reject(fn (User $u) => $u->is($requester)),
+        // Aprovador fora (férias/viagem)? O substituto dele também recebe.
+        $this->send($ticket->approver ? collect([$ticket->approver, Delegation::delegateOf($ticket->approver)])->filter() : ServiceItem::fallbackApprovers()->reject(fn (User $u) => $u->is($requester)),
             new TicketNotification(
                 ticket: $ticket,
                 kind: 'aprovacao',
@@ -278,7 +281,7 @@ class TicketNotifier
     {
         $to = $ticket->assignee ? collect([$ticket->assignee]) : $this->team($ticket);
         if ($escalate) {
-            $to = $to->merge(User::where('role', 'admin')->where('active', true)->get());
+            $to = $to->merge(User::admins()->get());
         }
 
         $this->send($to, new TicketNotification(
@@ -299,6 +302,18 @@ class TicketNotifier
             title: "Chamado {$ticket->number} encerrado",
             intro: "Como não recebemos retorno em {$days} dia(s) depois da solução, o chamado foi encerrado automaticamente. Se o problema voltar, abra um novo chamado citando o número {$ticket->number}.",
             allowEmailReply: false,
+            askRating: true,
+        ));
+    }
+
+    /** Chamado duplicado unido a outro: quem abriu (e acompanhava) passa a receber as novidades do principal. */
+    public function merged(Ticket $source, Ticket $target, User $by): void
+    {
+        $this->send($this->requesterSide($source, except: $by), new TicketNotification(
+            ticket: $target,
+            kind: 'mesclado',
+            title: "Seu chamado {$source->number} foi unido ao {$target->number}",
+            intro: "O mesmo assunto já estava sendo tratado no chamado {$target->number} ({$target->title}). Você passa a acompanhá-lo e vai receber as atualizações dele por e-mail.",
         ));
     }
 

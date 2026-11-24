@@ -1,5 +1,5 @@
 <x-inventory-layout :title="$asset->tag.' '.$asset->name">
-    <div class="grid gap-6 lg:grid-cols-3">
+    <div class="grid gap-6 lg:grid-flow-row-dense lg:grid-cols-3">
         <section class="card rounded-lg p-6 lg:col-span-2">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -50,6 +50,28 @@
                     <h4 class="text-sm font-medium text-gray-500">Observações</h4>
                     <p class="mt-1 text-sm text-gray-800">{!! nl2br(e($asset->notes)) !!}</p>
                 </div>
+            @endif
+        </section>
+
+        <section class="card overflow-hidden rounded-lg lg:col-span-2">
+            <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-gray-100 px-6 py-3">
+                <h3 class="font-semibold text-gray-800">Chamados deste equipamento</h3>
+                <span class="text-sm text-gray-500">
+                    {{ $asset->tickets->count() }} no total
+                    @if ($recentTickets > 0) · <b @class(['text-red-600' => $recentTickets >= 3])>{{ $recentTickets }} nos últimos 12 meses</b>@endif
+                </span>
+            </div>
+            @forelse ($asset->tickets as $t)
+                <a href="{{ route('tickets.show', $t) }}" class="flex items-center justify-between gap-4 border-b border-gray-50 px-6 py-2.5 text-sm last:border-0 hover:bg-gray-50">
+                    <span class="min-w-0 truncate"><span class="text-gray-400">{{ $t->number }}</span> {{ $t->title }}
+                        <span class="text-xs text-gray-500">· {{ $t->requester->name }} · {{ $t->created_at->format('d/m/Y') }}</span></span>
+                    <x-status-badge :status="$t->status" />
+                </a>
+            @empty
+                <p class="px-6 py-6 text-center text-sm text-gray-500">Nenhum chamado vinculado. Vincule pelo campo “Equipamento” na página do chamado.</p>
+            @endforelse
+            @if ($recentTickets >= 3)
+                <p class="border-t border-red-100 bg-red-50 px-6 py-2 text-xs text-red-800">Equipamento com defeitos frequentes: avalie conserto definitivo ou troca.</p>
             @endif
         </section>
 

@@ -18,6 +18,8 @@
             var t = localStorage.getItem('tema');
             var dark = t ? t === 'escuro' : window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.classList.toggle('dark', dark);
+            // Menu lateral recolhido (só ícones), escolhido pela pessoa neste navegador
+            document.documentElement.classList.toggle('menu-mini', localStorage.getItem('menu') === 'mini');
         } catch (e) {}
     })();
 </script>

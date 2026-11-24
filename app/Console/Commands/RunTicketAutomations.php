@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\TicketStatus;
 use App\Models\Setting;
 use App\Models\Ticket;
+use App\Services\TeamsNotifier;
 use App\Services\TicketNotifier;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +67,7 @@ class RunTicketAutomations extends Command
             $ticket->forceFill(['sla_breached_at' => now()])->saveQuietly();
             $ticket->logEvent(null, 'Prazo (SLA) vencido'.($escalate ? ' — administradores avisados' : ''));
             $notifier->slaBreached($ticket, $escalate);
+            app(TeamsNotifier::class)->slaBreached($ticket);
         }
 
         return $tickets->count();

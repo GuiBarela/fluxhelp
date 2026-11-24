@@ -10,6 +10,7 @@
         'name' => $old[$s->id]['name'] ?? $s->name,
         'description' => $old[$s->id]['description'] ?? $s->description,
         'manager_id' => (string) ($old[$s->id]['manager_id'] ?? $s->manager_id ?? ''),
+        'purchase_approver_id' => (string) ($old[$s->id]['purchase_approver_id'] ?? $s->purchase_approver_id ?? ''),
         'permissions' => isset($old[$s->id]) ? array_values($old[$s->id]['permissions'] ?? []) : $s->permissions->pluck('permission')->values()->all(),
         'deleted' => filter_var($old[$s->id]['_delete'] ?? false, FILTER_VALIDATE_BOOLEAN),
         'users' => $s->users_count,
@@ -19,12 +20,15 @@
     foreach ($old as $key => $row) {
         if (str_starts_with((string) $key, 'new_')) {
             $rows->push(['key' => (string) $key, 'isNew' => true, 'name' => $row['name'] ?? '', 'description' => $row['description'] ?? '', 'manager_id' => (string) ($row['manager_id'] ?? ''),
+                'purchase_approver_id' => (string) ($row['purchase_approver_id'] ?? ''),
                 'permissions' => array_values($row['permissions'] ?? []), 'deleted' => false, 'users' => 0, 'employees' => 0]);
         }
     }
 
+    $isSuper = Auth::user()->isSuperAdmin();
     $catalog = collect(Permission::grouped())->map(fn ($items) => array_map(fn (Permission $p) => [
         'value' => $p->value, 'label' => $p->label(), 'description' => $p->description(),
+        'locked' => $p->isSuperAdminOnly() && ! $isSuper, // só o superadministrador libera ou tira
     ], $items));
 
     $defaults = array_map(fn (Permission $p) => $p->value, Permission::defaults());
@@ -55,7 +59,7 @@
             dirty: {{ $old ? 'true' : 'false' }},
             seq: 1,
             add() {
-                this.rows.push({ key: 'new_' + Date.now() + '_' + (this.seq++), isNew: true, name: '', description: '', manager_id: '', permissions: [...this.defaults], deleted: false, users: 0, employees: 0 });
+                this.rows.push({ key: 'new_' + Date.now() + '_' + (this.seq++), isNew: true, name: '', description: '', manager_id: '', purchase_approver_id: '', permissions: [...this.defaults], deleted: false, users: 0, employees: 0 });
                 this.dirty = true;
                 this.$nextTick(() => this.$refs.lista.querySelector('[data-row]:last-child input[data-name]')?.focus());
             },
@@ -101,7 +105,7 @@
             @endif
 
             <div class="rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-                <b>Administradores</b> acessam tudo, independentemente do setor. Quem está <b>sem setor</b> pode:
+<b>Superadministradores</b> acessam tudo. <b>Administradores</b> acessam tudo menos Celulares, Auditoria e as configurações de atendimento da TI, independentemente do setor. Quem está <b>sem setor</b> pode:
                 {{ collect(Permission::defaults())->map->label()->join(', ', ' e ') }}.
             </div>
 
@@ -113,19 +117,19 @@
                         <input type="hidden" :name="`sectors[${row.key}][_delete]`" :value="row.deleted ? 1 : 0">
 
                         <div class="flex flex-wrap items-start justify-between gap-3">
-                            <fieldset class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-7" :disabled="row.deleted">
+                            <fieldset class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2 xl:grid-cols-8" :disabled="row.deleted">
                                 <div class="xl:col-span-2">
                                     <label class="form-label" :for="`nome-${row.key}`">Setor *</label>
                                     <input :id="`nome-${row.key}`" data-name :name="`sectors[${row.key}][name]`" x-model="row.name" required maxlength="100"
                                            placeholder="Ex.: Financeiro" class="form-control" :class="err(row, 'name') && 'border-red-500'">
                                     <p class="mt-1 text-xs text-red-600" x-show="err(row, 'name')" x-text="err(row, 'name')"></p>
                                 </div>
-                                <div class="xl:col-span-3">
+                                <div class="xl:col-span-2">
                                     <label class="form-label" :for="`desc-${row.key}`">Descrição</label>
                                     <input :id="`desc-${row.key}`" :name="`sectors[${row.key}][description]`" x-model="row.description" maxlength="255"
                                            placeholder="Opcional" class="form-control">
                                 </div>
-                                <div class="sm:col-span-2 xl:col-span-2">
+                                <div class="xl:col-span-2">
                                     <label class="form-label" :for="`gestor-${row.key}`" title="Aprova as solicitações do catálogo feitas por pessoas deste setor">Gestor (aprovações)</label>
                                     <select :id="`gestor-${row.key}`" :name="`sectors[${row.key}][manager_id]`" x-model="row.manager_id" class="form-control" :class="err(row, 'manager_id') && 'border-red-500'">
                                         <option value="">— Sem gestor —</option>
@@ -134,6 +138,16 @@
                                         @endforeach
                                     </select>
                                     <p class="mt-1 text-xs text-red-600" x-show="err(row, 'manager_id')" x-text="err(row, 'manager_id')"></p>
+                                </div>
+                                <div class="xl:col-span-2">
+                                    <label class="form-label" :for="`diretor-${row.key}`" title="Aprova as solicitações de compra feitas para este setor. Sem diretor, quem tem “Aprovar qualquer compra” decide.">Diretor (compras)</label>
+                                    <select :id="`diretor-${row.key}`" :name="`sectors[${row.key}][purchase_approver_id]`" x-model="row.purchase_approver_id" class="form-control" :class="err(row, 'purchase_approver_id') && 'border-red-500'">
+                                        <option value="">— Diretoria geral —</option>
+                                        @foreach ($people as $person)
+                                            <option value="{{ $person->id }}">{{ $person->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    <p class="mt-1 text-xs text-red-600" x-show="err(row, 'purchase_approver_id')" x-text="err(row, 'purchase_approver_id')"></p>
                                 </div>
                             </fieldset>
 
@@ -164,11 +178,11 @@
                                     </div>
                                     <div class="space-y-2">
                                         <template x-for="item in items" :key="item.value">
-                                            <label class="flex cursor-pointer items-start gap-2 rounded-md p-1.5 hover:bg-gray-50">
-                                                <input type="checkbox" :name="`sectors[${row.key}][permissions][]`" :value="item.value" x-model="row.permissions"
+                                            <label class="flex cursor-pointer items-start gap-2 rounded-md p-1.5 hover:bg-gray-50" :class="item.locked && 'cursor-not-allowed opacity-60'">
+                                                <input type="checkbox" :name="`sectors[${row.key}][permissions][]`" :value="item.value" x-model="row.permissions" :disabled="item.locked"
                                                        class="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                                                 <span>
-                                                    <span class="block text-sm font-medium text-gray-800" x-text="item.label"></span>
+                                                    <span class="block text-sm font-medium text-gray-800"><span x-text="item.label"></span> <span x-show="item.locked" class="text-xs font-normal text-gray-400">🔒 só superadministrador</span></span>
                                                     <span class="block text-xs text-gray-500" x-text="item.description"></span>
                                                 </span>
                                             </label>

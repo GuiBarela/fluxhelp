@@ -349,3 +349,10 @@ a { color: #3730a3; }
 small { color: #737373; font-size: 12px; }
 
 .footer p { color: #a3a3a3; }
+
+/* Avaliação de um clique (e-mail de chamado solucionado/fechado) */
+.rating { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; margin: 8px 0 20px; padding: 14px 12px; text-align: center; }
+.rating-title { color: #171717; font-size: 15px; font-weight: bold; margin: 0 0 8px; }
+.rating-stars { font-size: 20px; line-height: 2; margin: 0; }
+.rating-star { color: #f59e0b !important; text-decoration: none; white-space: nowrap; }
+.rating-help { color: #737373; font-size: 12px; margin: 6px 0 0; }

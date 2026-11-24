@@ -98,7 +98,7 @@ class BusinessHoursSlaTest extends TestCase
     public function test_settings_page_saves_hours_and_recalculates_open_tickets(): void
     {
         $this->travelTo(Carbon::parse('2026-11-18 09:00'));
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
         $ticket = Ticket::factory()->create(['priority' => 'urgente']); // 13h
 
         $this->actingAs($admin)->put(route('admin.service-settings.update'), [
@@ -113,7 +113,7 @@ class BusinessHoursSlaTest extends TestCase
 
     public function test_settings_are_validated(): void
     {
-        $this->actingAs(User::factory()->admin()->create())->put(route('admin.service-settings.update'), [
+        $this->actingAs(User::factory()->superAdmin()->create())->put(route('admin.service-settings.update'), [
             'dias' => [], 'inicio' => '18:00', 'fim' => '08:00', 'aviso_minutos' => 30, 'fechar_apos_dias' => 3,
         ])->assertSessionHasErrors(['dias' => 'Marque pelo menos um dia de expediente.', 'fim' => 'O fim do expediente deve ser depois do início.']);
     }
@@ -135,6 +135,6 @@ class BusinessHoursSlaTest extends TestCase
     public function test_only_people_allowed_to_configure_see_the_settings(): void
     {
         $this->actingAs(User::factory()->tecnico()->create())->get(route('admin.service-settings.index'))->assertForbidden();
-        $this->actingAs(User::factory()->admin()->create())->get(route('admin.service-settings.index'))->assertOk()->assertSee('Feriados');
+        $this->actingAs(User::factory()->superAdmin()->create())->get(route('admin.service-settings.index'))->assertOk()->assertSee('Feriados');
     }
 }

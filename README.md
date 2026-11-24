@@ -1,6 +1,8 @@
 # Fluxhelp
 
-Portal de TI para empresas, em **Laravel 13 + Blade/Tailwind + MySQL**: chamados com SLA em horário comercial, automações, catálogo de serviços com aprovação, chamados recorrentes, inventário (ativos, estoque, licenças, contratos, servidores e domínios), salas, diretório de funcionários, setores com permissões e gráficos de gestão.
+Portal de TI para empresas, em **Laravel 13 + Blade/Tailwind + MySQL**: chamados com SLA em horário comercial, automações, catálogo de serviços com aprovação, chamados recorrentes, inventário (ativos, estoque, licenças, contratos, servidores e domínios), salas, diretório de funcionários, setores com permissões e gráficos de gestão. Também tem base de conhecimento, admissões e desligamentos, problemas e mudanças, monitoramento de servidores, revisão de acessos, auditoria, custos de TI, busca geral (Ctrl+K), painel e relatório da diretoria em PDF, solicitações de compra com aprovação, orçamento por setor, reuniões, metas, comunicados, ausências, pedidos aos setores, estoques dos setores, patrimônio, reembolsos, políticas, "Meu setor" para gestores, projetos, fornecedores, frota, celulares e linhas telefônicas.
+
+**Perfis:** o *superadministrador* (a TI) acessa tudo; o *administrador* acessa tudo menos celulares, auditoria e as configurações de atendimento da TI. O `php artisan helpdesk:admin` cria o primeiro superadministrador.
 
 > **Uma instalação por cliente:** cada empresa tem a própria pasta (ou servidor), o próprio banco de dados e o próprio endereço. O nome, o logo e a cor de cada cliente são configurados na tela **Gestão → Marca** (só administradores), sem mexer no código.
 

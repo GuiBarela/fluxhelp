@@ -23,7 +23,7 @@ class AdminTest extends TestCase
 
     public function test_admin_can_create_and_edit_users(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
         $ti = Sector::factory()->it()->create();
 
         $this->actingAs($admin)->post('/admin/usuarios', [
@@ -79,7 +79,7 @@ class AdminTest extends TestCase
 
     public function test_admin_manages_categories(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
 
         $this->actingAs($admin)->post('/admin/categorias', ['name' => 'Telefonia'])->assertRedirect();
         $category = Category::where('name', 'Telefonia')->firstOrFail();
@@ -97,7 +97,7 @@ class AdminTest extends TestCase
 
     public function test_category_row_errors_show_under_the_field(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->superAdmin()->create();
         $category = Category::factory()->create(['name' => 'Impressora']);
 
         $this->actingAs($admin)->from('/admin/categorias')->followingRedirects()

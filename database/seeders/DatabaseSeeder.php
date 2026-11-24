@@ -50,7 +50,7 @@ class DatabaseSeeder extends Seeder
         $admin = User::factory()->create([
             'name' => 'Administrador',
             'email' => 'admin@helpdesk.test',
-            'role' => Role::Admin,
+            'role' => Role::SuperAdmin,
             'sector_id' => $setores['TI']->id,
         ]);
 
