@@ -35,7 +35,10 @@ Rode e confira as versões:
 | `node -v` | **22.x** (o Vite não roda em versões antigas) |
 | `mysql --version` | MySQL 8 ou MariaDB 10.6+ |
 
-O mais simples no Windows é o **Laragon Full** (PHP, MySQL e Composer), mais o **Node.js 22 LTS** instalado à parte. Se o `mysql` ou o `php` não forem encontrados no terminal, procure em `C:\laragon\bin\mysql\*\bin` e `C:\laragon\bin\php\*` e use o caminho completo (ou peça para o usuário abrir o terminal pelo Laragon). O MySQL precisa estar **ligado** (botão *Start All* do Laragon).
+O mais simples no Windows é o **Laragon Full** (PHP, MySQL, Composer e Node 22). Sem o Laragon, instale o **Node.js 22 LTS** à parte. O MySQL precisa estar **ligado** (botão *Start All* do Laragon).
+
+- **Comando não encontrado** (`php`, `mysql`, `composer`, `node`): o Laragon não põe as pastas dele no PATH. Com o aval do usuário, acrescente ao PATH **do usuário** (sem apagar o que já existe) as pastas `C:\laragon\bin\php\php-*`, `C:\laragon\bin\mysql\mysql-*\bin`, `C:\laragon\bin\composer` e `C:\laragon\bin\nodejs\node-v22` (ou peça para ele usar o menu do Laragon *Tools → Path → Add Laragon to Path*). Só vale em terminais abertos depois; até lá, use o caminho completo.
+- **Falta a extensão `zip`**: o Laragon vem com ela desligada. Ligue pelo menu *PHP → Extensions → zip* do Laragon, ou troque `;extension=zip` por `extension=zip` no `php.ini` (guarde uma cópia antes).
 
 ### Etapa 2: baixar os repositórios
 
@@ -122,7 +125,7 @@ php artisan central:usuario
 
 ### Etapa 8: ligar e conferir
 
-Ligue os três, cada um em segundo plano:
+O usuário liga os três de uma vez com dois cliques em `fluxhelp\scripts\ligar-local.bat` (abre uma janela para cada um; para desligar, é só fechar as janelas). O Claude pode ligar cada um em segundo plano:
 
 | O quê | Comando (na pasta) | Endereço |
 |---|---|---|
@@ -142,6 +145,7 @@ No fim, mostre ao usuário um resumo: o que ficou pronto, os endereços, e o que
 
 ## Para continuar trabalhando
 
+- Para ligar o ambiente: Laragon em *Start All* e dois cliques em `fluxhelp\scripts\ligar-local.bat`.
 - Antes de começar, rode `git pull` nas duas pastas; ao terminar, faça commit e (com o usuário de acordo) push. O GitHub é o que liga o computador de casa e o notebook.
 - Cada pasta tem o próprio README com os detalhes: instalação em servidor, scripts de cliente novo, atualização, backup, monitoramento, e-mail, assinatura (`helpdesk:assinatura`) e o painel central (Asaas, webhook, régua de cobrança).
 - O `.env` de cada computador é só dele. Se mudar uma configuração que vale para todos, mude também o `.env.example`.
